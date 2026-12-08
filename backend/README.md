@@ -1,21 +1,43 @@
 # Fund-POS API
 
-Node.js/Express API for Fund-POS. PostgreSQL is hosted on Neon; the API may be hosted on Render or another approved Node.js host.
+Node.js/Express API shared by local development and Cloudflare Workers production hosting.
+
+## Production architecture
+
+- **Runtime:** Cloudflare Workers using the supported Node.js HTTP server compatibility layer.
+- **Database:** Existing Neon PostgreSQL database `fund_pos`.
+- **Database connectivity:** Cloudflare Hyperdrive (`HYPERDRIVE` binding) connected to the Neon direct endpoint; Hyperdrive owns connection pooling.
+- **Frontend:** GitHub Pages.
+- **Worker URL:** `https://fund-pos-api.lakindus78.workers.dev` (use only after deployment and health checks pass).
+
+The Worker entry point is `src/worker.js`; the shared Express application is `src/app.js`. Local Node development continues to use `src/server.js`.
 
 ## Local setup
+
 1. Install Node.js 20 or later.
 2. Copy `.env.example` to `.env`.
-3. Use the Neon `fund_pos_app` role. Put its pooled connection string in `DATABASE_URL` and its direct connection string in `DATABASE_DIRECT_URL` (used for LISTEN/NOTIFY). Never use the project owner role for routine API queries.
-4. Apply `database/migrations/001_initial_schema.sql` to the `fund_pos` database.
+3. Use the Neon `fund_pos_app` role and its TLS-enabled connection string in `DATABASE_URL`. Never use the project owner role for routine API queries.
+4. Apply the existing SQL migrations from `../database/migrations` only when setting up a new database. Do not re-run them against the existing production database.
 5. Run `npm install` in this directory.
 6. Set a unique `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` (minimum 12 characters), `ADMIN_DISPLAY_NAME`, and exact `ALLOWED_ORIGINS`.
-7. Run `npm run bootstrap-admin` once to create the single Head Admin.
+7. Run `npm run bootstrap-admin` once to create the single Head Admin, only after confirming that no Head Admin already exists.
 8. Run `npm run check`, `npm test`, then `npm start`.
 
-## Notes
-- Neon connection strings must use TLS. The API validates TLS certificates.
-- The API uses a small connection pool and a separate PostgreSQL LISTEN connection for live update hints.
-- The database URL and JWT secret must stay in server-side environment variables.
-- Never commit `.env`, database passwords, JWT secrets or Admin credentials.
-- Do not use the Neon project owner role as the routine application role.
-- A Neon Free compute may suspend when idle; the first request can be slower while it wakes.
+## Cloudflare deployment
+
+The repository is connected to Cloudflare Workers Builds. The build runs `npm run check` and `npm test` from this directory, then deploys with Wrangler using `wrangler.jsonc`.
+
+Required runtime configuration:
+- `HYPERDRIVE`: configured in `wrangler.jsonc`; it points to the existing Neon database using the least-privileged `fund_pos_app` role.
+- `JWT_SECRET`: Cloudflare Worker secret (at least 32 characters; never commit it).
+- `ALLOWED_ORIGINS`: Worker variable containing the exact GitHub Pages origin and local development origins.
+
+Do not put database URLs, passwords, JWT secrets, or Head Admin credentials in GitHub source files or browser JavaScript.
+
+## Operational notes
+
+- Hyperdrive caching is disabled so POS inventory and sales reads are not served from a stale query cache.
+- Worker database calls use short-lived `pg` clients; transactions keep one client open until commit/rollback.
+- Realtime screens receive authenticated SSE refresh hints every 15 seconds. Data is always reloaded from the authenticated API.
+- The Neon database and existing migrations are retained; this migration does not recreate or wipe data.
+- A successful deploy alone is not production approval. Complete login, role permissions, product stock, concurrent checkout, reports, realtime, and backup/restore tests before recording real fundraising transactions.
