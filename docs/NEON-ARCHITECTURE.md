@@ -14,7 +14,8 @@ Exactly one Head Admin and up to 17 Sales accounts (18 total). The Head Admin is
 - The browser never connects directly to Neon.
 - `DATABASE_URL` is a private server-side API environment variable.
 - Use a dedicated `fund_pos_app` PostgreSQL role with read/write access scoped to database `fund_pos` and schema `public`; do not use the Neon project owner role for routine application queries.
-- Use the pooled connection string for the API's normal query pool. The LISTEN connection is dedicated and may use the direct connection string if required by the selected Neon pooling configuration.
+- Use the pooled Neon connection string (`DATABASE_URL`) for normal API queries.
+- Use the direct Neon connection string (`DATABASE_DIRECT_URL`) for the dedicated LISTEN/NOTIFY connection; transaction poolers do not support session-level LISTEN.
 - TLS certificate validation is enabled in the Node.js PostgreSQL client.
 - The API pool is capped at five connections to keep Free-plan usage conservative.
 
@@ -41,7 +42,7 @@ Render may host the Node.js API:
 - Start command: `npm start`
 - Health check: `/health`
 
-Set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private environment variables. Run the schema migration once, then run `npm run bootstrap-admin` once. Never commit secrets.
+Set `DATABASE_URL`, `DATABASE_DIRECT_URL`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private environment variables. Run the schema migration once, then run `npm run bootstrap-admin` once. Never commit secrets.
 
 ## Current readiness
-The Neon project, dedicated application role and both schema migrations have been provisioned and verified. The API and frontend are still under development. Campaign/product/expense/cash/report APIs and initial responsive UI are implemented on the feature branch. Automated integration and concurrency tests, production deployment, account bootstrap and two-device verification remain required before real fundraising records are entered.
+The Neon project, dedicated application role and all three schema migrations have been provisioned and verified. The API and initial responsive UI are implemented on the feature branch. Automated integration and concurrency tests, production deployment, account bootstrap and two-device verification remain required. Automated integration and concurrency tests, production deployment, account bootstrap and two-device verification remain required before real fundraising records are entered.
