@@ -10,9 +10,9 @@
 ## Database setup
 1. Open the Neon project named `fund-pos`.
 2. Use the `main` branch and `fund_pos` database.
-3. Apply `database/migrations/001_initial_schema.sql` `database/migrations/002_campaign_linked_finance.sql` and `database/migrations/003_application_role_hardening.sql` in order, once each. Check `schema_migrations` to confirm both are recorded.
+3. Apply `database/migrations/001_initial_schema.sql`, `database/migrations/002_campaign_linked_finance.sql` and `database/migrations/003_application_role_hardening.sql` in order, once each. Check `schema_migrations` to confirm all three are recorded.
 4. Create/use the dedicated `fund_pos_app` application role with read/write access limited to the `fund_pos` database and `public` schema.
-5. Copy the pooled Neon connection string for `fund_pos_app` into the API host's private `DATABASE_URL` environment variable. Do not put it in GitHub or browser JavaScript.
+5. Copy the pooled Neon connection string for `fund_pos_app` into private `DATABASE_URL`, and its direct connection string into private `DATABASE_DIRECT_URL` for LISTEN/NOTIFY. Do not put either in GitHub or browser JavaScript.
 6. Configure `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private API environment variables.
 7. Install dependencies and run `npm run check`.
 8. Run the one-time Head Admin bootstrap command: `npm run bootstrap-admin`.
@@ -30,4 +30,4 @@ For a Render Web Service:
 The API authenticates users with bcrypt password hashes and signed JWTs. PostgreSQL is reachable only from the backend. Use a least-privilege application role; never use the Neon project owner credentials in the API. Prices, stock and totals are authoritative in PostgreSQL. Realtime events are hints only; clients must refresh authoritative dashboard data after reconnecting.
 
 ## Production readiness
-Before real use, finish and test all product/campaign/expense/cash/report routes, frontend login and POS screens, concurrent checkout tests, backup/restore procedures and deployment from separate devices. A database being provisioned does not mean the POS is production-ready.
+Before real use, complete integration/security tests for all product/campaign/expense/cash/report routes, frontend login and POS screens, concurrent checkout tests, backup/restore procedures and deployment from separate devices. A database being provisioned does not mean the POS is production-ready.
