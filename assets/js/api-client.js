@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://fund-pos-api.onrender.com";
+const API_BASE_URL = "https://fund-pos-api.lakindus78.workers.dev";
 const TOKEN_KEY = "fund-pos-session";
 
 export function getApiBase() { return API_BASE_URL; }
@@ -21,7 +21,7 @@ export async function api(path, options = {}) {
       cache: "no-store"
     });
   } catch {
-    throw new Error("Cannot connect to the Fund-POS server. No API URL needs to be entered. The server may not be deployed yet or may be temporarily unavailable. Please contact the Head Admin.");
+    throw new Error("Cannot connect to Fund-POS. Check your internet connection and try again. If the problem continues, contact the Head Admin.");
   }
   if (!response.ok) {
     let message = "Request failed (" + response.status + ")";
@@ -55,38 +55,55 @@ export async function downloadCsv(path) {
   URL.revokeObjectURL(url);
 }
 
-export async function connectEvents(onUpdate, onStatus) {
-  const controller = new AbortController();
-  const base = getApiBase();
-  let connected = false;
-  (async () => {
-    try {
-      const response = await fetch(base + "/api/events", {
-        headers: { Authorization: "Bearer " + getToken(), Accept: "text/event-stream" },
-        cache: "no-store",
-        signal: controller.signal
-      });
-      if (!response.ok || !response.body) throw new Error("Realtime connection unavailable");
-      connected = true;
-      onStatus?.(true);
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      while (!controller.signal.aborted) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split("\n\n");
-        buffer = frames.pop() || "";
-        for (const frame of frames) {
-          if (frame.startsWith("event: update")) onUpdate?.();
+export function connectEvents(onUpdate, onStatus) {
+  let stopped = false;
+  let controller;
+
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  async function run() {
+    let retryDelay = 1000;
+    while (!stopped) {
+      controller = new AbortController();
+      try {
+        const response = await fetch(getApiBase() + "/api/events", {
+          headers: { Authorization: "Bearer " + getToken(), Accept: "text/event-stream" },
+          cache: "no-store",
+          signal: controller.signal
+        });
+        if (!response.ok || !response.body) throw new Error("Realtime connection unavailable");
+
+        retryDelay = 1000;
+        onStatus?.(true);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        while (!stopped && !controller.signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+          for (const frame of frames) {
+            if (frame.startsWith("event: update")) onUpdate?.();
+          }
         }
+      } catch {
+        // Retry transient network and edge-runtime disconnects automatically.
+      } finally {
+        if (!stopped) onStatus?.(false);
       }
-    } catch (error) {
-      if (!controller.signal.aborted) onStatus?.(false);
-    } finally {
-      if (connected) onStatus?.(false);
+
+      if (!stopped) {
+        await wait(retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 15000);
+      }
     }
-  })();
-  return () => controller.abort();
+  }
+
+  void run();
+  return () => {
+    stopped = true;
+    controller?.abort();
+  };
 }

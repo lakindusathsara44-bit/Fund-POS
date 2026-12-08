@@ -1,6 +1,5 @@
 import { Router } from "express";
 import { pool } from "./db.js";
-import { liveEvents } from "./events.js";
 import { issueToken, requireAuth, requireAdmin, verifyPassword, hashPassword } from "./auth.js";
 import { isValidUsername, isValidMoney, isValidQuantity, isValidDate, isValidUuid } from "./validation.js";
 
@@ -21,7 +20,7 @@ async function inTransaction(work) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
 }
 
@@ -54,13 +53,13 @@ router.get("/events", requireAuth, (req, res) => {
   });
   res.flushHeaders();
   res.write("event: connected\ndata: {}\n\n");
-  const send = payload => res.write("event: update\ndata: " + payload + "\n\n");
-  const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 20000);
-  liveEvents.on("update", send);
-  req.on("close", () => {
-    clearInterval(heartbeat);
-    liveEvents.off("update", send);
-  });
+  // Hyperdrive uses transaction pooling, so PostgreSQL LISTEN/NOTIFY is not
+  // used here. Send a lightweight refresh hint periodically; clients reconnect
+  // automatically and refresh authoritative data through authenticated APIs.
+  const heartbeat = setInterval(() => {
+    res.write("event: update\ndata: {}\n\n");
+  }, 15000);
+  req.on("close", () => clearInterval(heartbeat));
 });
 
 router.get("/campaigns/active", requireAuth, asyncRoute(async (_req, res) => {

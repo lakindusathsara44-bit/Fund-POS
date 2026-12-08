@@ -4,22 +4,23 @@ A shared fundraising point-of-sale system for **17 Sales Users and one separate 
 
 ## Current status
 
-The Neon database foundation, core API routes and initial responsive POS screens are implemented on the feature branch. The API is not deployed yet; do not enter real fundraising records until deployment, Head Admin bootstrap and full integration/security tests are complete.
+The Neon database foundation, core API routes and responsive POS screens are implemented. The backend is being migrated to Cloudflare Workers + Hyperdrive while retaining the existing Neon PostgreSQL database. Do not enter real fundraising records until deployment, Head Admin bootstrap and full integration/security tests are complete.
 
 ## Technology
 
 - Semantic HTML, CSS and Vanilla JavaScript (ES modules)
-- Neon PostgreSQL + Node.js/Express API
-- GitHub Pages hosting
+- GitHub Pages frontend
+- Cloudflare Workers + Express API runtime
+- Cloudflare Hyperdrive + Neon PostgreSQL
 - LKR currency; English default; dark theme default with a light theme option
 
 ## Run locally
 
-Open `index.html` in a modern browser, or serve the repository with any static HTTP server. No build step is required.
+Open `index.html` in a modern browser, or serve the repository with any static HTTP server. For the API, see [backend setup](./backend/README.md).
 
 ## Implementation
 
-See [API endpoints](./docs/API.md) and [Neon architecture](./docs/NEON-ARCHITECTURE.md). Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and step-by-step roadmap.
+See [API endpoints](./docs/API.md), [Neon architecture](./docs/NEON-ARCHITECTURE.md), and [backend deployment instructions](./backend/README.md). Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and roadmap.
 
 ## Security note
 

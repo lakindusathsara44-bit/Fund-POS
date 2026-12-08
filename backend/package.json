@@ -1,1 +1,32 @@
-{"name":"fund-pos-api","version":"0.1.0","private":true,"type":"module","scripts":{"start":"node src/server.js","bootstrap-admin":"node src/bootstrap-admin.js","check":"node --check src/server.js && node --check src/routes.js && node --check src/auth.js && node --check src/db.js && node --check src/events.js && node --check src/bootstrap-admin.js && node --input-type=module --check < ../assets/js/app.js && node --input-type=module --check < ../assets/js/api-client.js && node --check src/validation.js","test":"node --test"},"engines":{"node":">=20"},"dependencies":{"bcryptjs":"^2.4.3","cors":"^2.8.5","express":"^4.21.2","express-rate-limit":"^7.5.0","helmet":"^8.0.0","jsonwebtoken":"^9.0.2","pg":"^8.13.1"}}
+{
+  "name": "fund-pos-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "bootstrap-admin": "node src/bootstrap-admin.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/worker.js && node --check src/routes.js && node --check src/auth.js && node --check src/db.js && node --check src/validation.js && node --input-type=module --check < ../assets/js/app.js && node --input-type=module --check < ../assets/js/api-client.js",
+    "test": "node --test",
+    "dev": "wrangler dev --config wrangler.jsonc",
+    "deploy": "wrangler deploy --config wrangler.jsonc",
+    "postinstall": "node scripts/patch-workers-deps.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.44.0"
+  },
+  "overrides": {
+    "iconv-lite": "0.7.0"
+  }
+}
