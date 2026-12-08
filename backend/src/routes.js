@@ -151,17 +151,24 @@ router.get("/sales", requireAuth, asyncRoute(async (req, res) => {
 
 router.post("/admin/users", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { username, displayName, password, individualTarget = 0 } = req.body || {};
-  if (!isValidUsername(username) || typeof displayName !== "string" ||
-      !displayName.trim() || typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 72 ||
-      !isValidMoney(individualTarget)) {
-    return res.status(400).json({ error: "Provide a valid username, display name, password (minimum 12 characters) and non-negative target" });
+  if (!isValidUsername(username) || typeof displayName !== "string" || !displayName.trim() ||
+      displayName.trim().length > 100 || typeof password !== "string" ||
+      password.length < 12 || Buffer.byteLength(password, "utf8") > 72 || !isValidMoney(individualTarget)) {
+    return res.status(400).json({ error: "Provide a valid username, display name, password (12-72 UTF-8 bytes) and non-negative target" });
   }
   try {
-    const result = await pool.query(
-      "INSERT INTO users(username,display_name,password_hash,role,individual_target,created_by) VALUES($1,$2,$3,'sales',$4,$5) RETURNING id,username,display_name,role,individual_target",
-      [username.toLowerCase(), displayName.trim(), await hashPassword(password), individualTarget, req.user.id]
-    );
-    res.status(201).json({ user: result.rows[0] });
+    const created = await inTransaction(async client => {
+      const result = await client.query(
+        "INSERT INTO users(username,display_name,password_hash,role,individual_target,created_by) VALUES($1,$2,$3,'sales',$4,$5) RETURNING id,username,display_name,role,individual_target",
+        [username.toLowerCase(), displayName.trim(), await hashPassword(password), individualTarget, req.user.id]
+      );
+      await client.query(
+        "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'sales_account_created','user',$2,$3)",
+        [req.user.id, result.rows[0].id, JSON.stringify({ username: result.rows[0].username, display_name: result.rows[0].display_name })]
+      );
+      return result.rows[0];
+    });
+    res.status(201).json({ user: created });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: error.constraint === "users_username_key" ? "That username is already in use" : "Only one Head Admin account is allowed" });
     if (error.code === "P0001") return res.status(409).json({ error: error.message });
@@ -178,54 +185,73 @@ router.get("/admin/users", requireAuth, requireAdmin, asyncRoute(async (_req, re
 
 router.patch("/admin/users/:id/status", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   if (typeof req.body?.isActive !== "boolean") return res.status(400).json({ error: "isActive must be boolean" });
-  const result = await pool.query(
-    "UPDATE users SET is_active=$1,updated_at=now() WHERE id=$2 AND role='sales' RETURNING id,username,is_active",
-    [req.body.isActive, req.params.id]
-  );
-  if (!result.rowCount) return res.status(404).json({ error: "Sales account not found" });
-  await pool.query(
-    "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'sales_account_status_changed','user',$2,$3)",
-    [req.user.id, req.params.id, JSON.stringify({ is_active: req.body.isActive })]
-  );
-  res.json({ user: result.rows[0] });
+  const updated = await inTransaction(async client => {
+    const result = await client.query(
+      "UPDATE users SET is_active=$1,updated_at=now() WHERE id=$2 AND role='sales' RETURNING id,username,is_active",
+      [req.body.isActive, req.params.id]
+    );
+    if (!result.rowCount) return null;
+    await client.query(
+      "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'sales_account_status_changed','user',$2,$3)",
+      [req.user.id, req.params.id, JSON.stringify({ is_active: req.body.isActive })]
+    );
+    return result.rows[0];
+  });
+  if (!updated) return res.status(404).json({ error: "Sales account not found" });
+  res.json({ user: updated });
 }));
 
 router.post("/admin/campaigns", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { name, teamTarget = 0, openingCash = 0, startsAt = null, endsAt = null, activate = false } = req.body || {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
-      !isValidMoney(teamTarget) ||
-      !isValidMoney(openingCash) ||
-      typeof activate !== "boolean" || (startsAt !== null && !validDate(startsAt)) || (endsAt !== null && !validDate(endsAt)) || (startsAt && endsAt && endsAt < startsAt)) {
-    return res.status(400).json({ error: "Enter a campaign name, valid non-negative targets and opening cash" });
+      !isValidMoney(teamTarget) || !isValidMoney(openingCash) || typeof activate !== "boolean" ||
+      (startsAt !== null && !validDate(startsAt)) || (endsAt !== null && !validDate(endsAt)) ||
+      (startsAt && endsAt && endsAt < startsAt)) {
+    return res.status(400).json({ error: "Enter a campaign name, valid dates, non-negative target and opening cash" });
   }
-  const result = await pool.query(
-    "INSERT INTO campaigns(name,team_target,opening_cash,starts_at,ends_at,status) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",
-    [name.trim(), teamTarget, openingCash, startsAt, endsAt, activate ? "active" : "draft"]
-  );
-  await pool.query(
-    "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'campaign_created','campaign',$2,$3)",
-    [req.user.id, result.rows[0].id, JSON.stringify({ name: result.rows[0].name, activated: activate })]
-  );
-  res.status(201).json({ campaign: result.rows[0] });
+  try {
+    const campaign = await inTransaction(async client => {
+      const result = await client.query(
+        "INSERT INTO campaigns(name,team_target,opening_cash,starts_at,ends_at,status) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",
+        [name.trim(), teamTarget, openingCash, startsAt, endsAt, activate ? "active" : "draft"]
+      );
+      await client.query(
+        "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'campaign_created','campaign',$2,$3)",
+        [req.user.id, result.rows[0].id, JSON.stringify({ name: result.rows[0].name, activated: activate })]
+      );
+      return result.rows[0];
+    });
+    res.status(201).json({ campaign });
+  } catch (error) {
+    if (error.code === "23505") return res.status(409).json({ error: "Another campaign is already active" });
+    throw error;
+  }
 }));
 
 router.patch("/admin/campaigns/:id", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { name, teamTarget, openingCash, startsAt, endsAt, status } = req.body || {};
   if (name !== undefined && (typeof name !== "string" || !name.trim() || name.length > 120)) return res.status(400).json({ error: "Invalid campaign name" });
-  if (teamTarget !== undefined && (!Number.isFinite(Number(teamTarget)) || Number(teamTarget) < 0)) return res.status(400).json({ error: "Invalid team target" });
-  if (openingCash !== undefined && (!Number.isFinite(Number(openingCash)) || Number(openingCash) < 0)) return res.status(400).json({ error: "Invalid opening cash" });
+  if (teamTarget !== undefined && !isValidMoney(teamTarget)) return res.status(400).json({ error: "Invalid team target" });
+  if (openingCash !== undefined && !isValidMoney(openingCash)) return res.status(400).json({ error: "Invalid opening cash" });
+  if (startsAt !== undefined && startsAt !== null && !validDate(startsAt)) return res.status(400).json({ error: "Invalid campaign start date" });
+  if (endsAt !== undefined && endsAt !== null && !validDate(endsAt)) return res.status(400).json({ error: "Invalid campaign end date" });
+  if (startsAt && endsAt && endsAt < startsAt) return res.status(400).json({ error: "Campaign end date must not precede its start date" });
   if (status !== undefined && !["draft", "active", "completed"].includes(status)) return res.status(400).json({ error: "Invalid campaign status" });
   try {
-    const result = await pool.query(
-      "UPDATE campaigns SET name=COALESCE($1,name),team_target=COALESCE($2,team_target),opening_cash=COALESCE($3,opening_cash),starts_at=COALESCE($4,starts_at),ends_at=COALESCE($5,ends_at),status=COALESCE($6,status),updated_at=now() WHERE id=$7 RETURNING *",
-      [name?.trim() ?? null, teamTarget ?? null, openingCash ?? null, startsAt ?? null, endsAt ?? null, status ?? null, req.params.id]
-    );
-    if (!result.rowCount) return res.status(404).json({ error: "Campaign not found" });
-    await pool.query(
-      "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'campaign_updated','campaign',$2,$3)",
-      [req.user.id, req.params.id, JSON.stringify(req.body)]
-    );
-    res.json({ campaign: result.rows[0] });
+    const campaign = await inTransaction(async client => {
+      const result = await client.query(
+        "UPDATE campaigns SET name=COALESCE($1,name),team_target=COALESCE($2,team_target),opening_cash=COALESCE($3,opening_cash),starts_at=COALESCE($4,starts_at),ends_at=COALESCE($5,ends_at),status=COALESCE($6,status),updated_at=now() WHERE id=$7 RETURNING *",
+        [name?.trim() ?? null, teamTarget ?? null, openingCash ?? null, startsAt ?? null, endsAt ?? null, status ?? null, req.params.id]
+      );
+      if (!result.rowCount) return null;
+      await client.query(
+        "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'campaign_updated','campaign',$2,$3)",
+        [req.user.id, req.params.id, JSON.stringify(req.body)]
+      );
+      return result.rows[0];
+    });
+    if (!campaign) return res.status(404).json({ error: "Campaign not found" });
+    res.json({ campaign });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: "Another campaign is already active" });
     throw error;
@@ -273,20 +299,24 @@ router.post("/admin/products", requireAuth, requireAdmin, asyncRoute(async (req,
 router.patch("/admin/products/:id", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { name, sku, sellingPrice, isActive } = req.body || {};
   if (name !== undefined && (typeof name !== "string" || !name.trim() || name.length > 120)) return res.status(400).json({ error: "Invalid product name" });
-  if (sellingPrice !== undefined && (!Number.isFinite(Number(sellingPrice)) || Number(sellingPrice) < 0)) return res.status(400).json({ error: "Invalid selling price" });
+  if (sellingPrice !== undefined && !isValidMoney(sellingPrice)) return res.status(400).json({ error: "Invalid selling price" });
   if (isActive !== undefined && typeof isActive !== "boolean") return res.status(400).json({ error: "isActive must be boolean" });
   if (sku !== undefined && sku !== null && (typeof sku !== "string" || sku.length > 60)) return res.status(400).json({ error: "Invalid SKU" });
   try {
-    const result = await pool.query(
-      "UPDATE products SET name=COALESCE($1,name),sku=CASE WHEN $2::boolean THEN $3 ELSE sku END,selling_price=COALESCE($4,selling_price),is_active=COALESCE($5,is_active),updated_at=now() WHERE id=$6 RETURNING *",
-      [name?.trim() ?? null, sku !== undefined, sku?.trim() || null, sellingPrice ?? null, isActive ?? null, req.params.id]
-    );
-    if (!result.rowCount) return res.status(404).json({ error: "Product not found" });
-    await pool.query(
-      "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'product_updated','product',$2,$3)",
-      [req.user.id, req.params.id, JSON.stringify(req.body)]
-    );
-    res.json({ product: result.rows[0] });
+    const product = await inTransaction(async client => {
+      const result = await client.query(
+        "UPDATE products SET name=COALESCE($1,name),sku=CASE WHEN $2::boolean THEN $3 ELSE sku END,selling_price=COALESCE($4,selling_price),is_active=COALESCE($5,is_active),updated_at=now() WHERE id=$6 RETURNING *",
+        [name?.trim() ?? null, sku !== undefined, sku?.trim() || null, sellingPrice ?? null, isActive ?? null, req.params.id]
+      );
+      if (!result.rowCount) return null;
+      await client.query(
+        "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'product_updated','product',$2,$3)",
+        [req.user.id, req.params.id, JSON.stringify(req.body)]
+      );
+      return result.rows[0];
+    });
+    if (!product) return res.status(404).json({ error: "Product not found" });
+    res.json({ product });
   } catch (error) {
     if (error.code === "23505") return res.status(409).json({ error: "That SKU is already in use" });
     throw error;
@@ -338,20 +368,23 @@ router.get("/admin/expenses", requireAuth, requireAdmin, asyncRoute(async (_req,
 router.post("/admin/expenses", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { description, amount, expenseDate } = req.body || {};
   if (typeof description !== "string" || !description.trim() || description.trim().length > 240 ||
-      !isValidMoney(amount, { allowZero: false }) ||
-      (expenseDate !== undefined && !validDate(expenseDate))) {
+      !isValidMoney(amount, { allowZero: false }) || (expenseDate !== undefined && !validDate(expenseDate))) {
     return res.status(400).json({ error: "Enter a description, positive amount and valid date" });
   }
-  const result = await pool.query(
-    "INSERT INTO expenses(campaign_id,description,amount,expense_date,created_by) SELECT id,$1,$2,COALESCE($3::date,CURRENT_DATE),$4 FROM campaigns WHERE status='active' RETURNING *",
-    [description.trim(), amount, expenseDate ?? null, req.user.id]
-  );
-  if (!result.rowCount) return res.status(409).json({ error: "Create or activate a campaign before recording expenses" });
-  await pool.query(
-    "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'expense_created','expense',$2,$3)",
-    [req.user.id, result.rows[0].id, JSON.stringify({ description: description.trim(), amount, expenseDate: result.rows[0].expense_date })]
-  );
-  res.status(201).json({ expense: result.rows[0] });
+  const expense = await inTransaction(async client => {
+    const result = await client.query(
+      "INSERT INTO expenses(campaign_id,description,amount,expense_date,created_by) SELECT id,$1,$2,COALESCE($3::date,CURRENT_DATE),$4 FROM campaigns WHERE status='active' RETURNING *",
+      [description.trim(), amount, expenseDate ?? null, req.user.id]
+    );
+    if (!result.rowCount) return null;
+    await client.query(
+      "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'expense_created','expense',$2,$3)",
+      [req.user.id, result.rows[0].id, JSON.stringify({ description: description.trim(), amount, expenseDate: result.rows[0].expense_date })]
+    );
+    return result.rows[0];
+  });
+  if (!expense) return res.status(409).json({ error: "Create or activate a campaign before recording expenses" });
+  res.status(201).json({ expense });
 }));
 
 router.get("/admin/cash-counts", requireAuth, requireAdmin, asyncRoute(async (_req, res) => {
@@ -367,16 +400,20 @@ router.post("/admin/cash-counts", requireAuth, requireAdmin, asyncRoute(async (r
   if (!isValidMoney(countedAmount) || (note && note.length > 500)) {
     return res.status(400).json({ error: "Enter a valid non-negative counted amount and optional note" });
   }
-  const result = await pool.query(
-    "WITH active AS (SELECT id,opening_cash FROM campaigns WHERE status='active'), totals AS (SELECT a.id,a.opening_cash + COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.campaign_id=a.id AND s.status='completed'),0) - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.campaign_id=a.id),0) AS expected FROM active a) INSERT INTO cash_counts(campaign_id,expected_amount,counted_amount,difference,note,counted_by) SELECT id,expected,$1,$1-expected,$2,$3 FROM totals RETURNING *",
-    [countedAmount, note, req.user.id]
-  );
-  if (!result.rowCount) return res.status(409).json({ error: "Create or activate a campaign before cash verification" });
-  await pool.query(
-    "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'cash_count_recorded','cash_count',$2,$3)",
-    [req.user.id, result.rows[0].id, JSON.stringify({ expected: result.rows[0].expected_amount, counted: result.rows[0].counted_amount, difference: result.rows[0].difference })]
-  );
-  res.status(201).json({ cashCount: result.rows[0] });
+  const cashCount = await inTransaction(async client => {
+    const result = await client.query(
+      "WITH active AS (SELECT id,opening_cash FROM campaigns WHERE status='active'), totals AS (SELECT a.id,a.opening_cash + COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.campaign_id=a.id AND s.status='completed'),0) - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.campaign_id=a.id),0) AS expected FROM active a) INSERT INTO cash_counts(campaign_id,expected_amount,counted_amount,difference,note,counted_by) SELECT id,expected,$1,$1-expected,$2,$3 FROM totals RETURNING *",
+      [countedAmount, note, req.user.id]
+    );
+    if (!result.rowCount) return null;
+    await client.query(
+      "INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES($1,'cash_count_recorded','cash_count',$2,$3)",
+      [req.user.id, result.rows[0].id, JSON.stringify({ expected: result.rows[0].expected_amount, counted: result.rows[0].counted_amount, difference: result.rows[0].difference })]
+    );
+    return result.rows[0];
+  });
+  if (!cashCount) return res.status(409).json({ error: "Create or activate a campaign before cash verification" });
+  res.status(201).json({ cashCount });
 }));
 
 router.get("/admin/reports/summary", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
