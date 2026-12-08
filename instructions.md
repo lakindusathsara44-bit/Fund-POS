@@ -53,10 +53,10 @@ Later features: PDF reports, barcode scanning, advanced analytics, offline sale 
 ## 3. Technology and repository rules
 
 - Frontend: semantic HTML, CSS and Vanilla JavaScript (ES modules).
-- Backend/database: Supabase PostgreSQL.
-- Authentication: Supabase Auth.
-- Live updates: Supabase Realtime.
-- Hosting: GitHub Pages.
+- Backend/database: Render-managed PostgreSQL.
+- Authentication: Node.js API with bcrypt password hashes and signed JWT sessions.
+- Live updates: PostgreSQL LISTEN/NOTIFY delivered by the API through authenticated Server-Sent Events (SSE), with polling fallback.
+- Hosting: Render Web Service (serves the app and API).
 - Version control: GitHub.
 - Keep the first version static and easy to deploy. Do not introduce React, a build system, Railway, Netlify or another backend unless the owner approves the change.
 
@@ -78,7 +78,7 @@ Suggested structure:
     │   │   ├── reports.js
     │   │   └── settings.js
     │   └── icons/
-    ├── supabase/
+    ├── database/
     │   ├── migrations/001_initial_schema.sql
     │   └── seed/development_seed.sql
     ├── docs/SETUP.md
@@ -107,7 +107,7 @@ Keep modules focused. Create files when implementing their functionality, not as
 - View products and remaining stock.
 - Cannot change prices, opening stock, another user's sales, expenses, campaign targets or roles.
 
-The single Head Admin account is separate from the 17 sales-user accounts. Total provisioned accounts: 18. Do not use a shared login. Never store plaintext passwords. Use Supabase Auth and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
+The single Head Admin account is separate from the 17 sales-user accounts. Total provisioned accounts: 18. Do not use a shared login. Never store plaintext passwords. Use the Fund-POS API authentication and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
 
 ## 5. Core screens
 
@@ -189,7 +189,7 @@ Never expose passwords, tokens or secret keys in logs or exports.
 
 ## 6. Database design
 
-Create SQL migrations under supabase/migrations. Use UUID primary keys, foreign keys, timestamps and appropriate numeric types.
+Create SQL migrations under database/migrations. Use UUID primary keys, foreign keys, timestamps and appropriate numeric types.
 
 ### profiles
 - id UUID primary key referencing auth.users.id.
@@ -287,15 +287,15 @@ Important logs are written by trusted database functions. Users cannot edit or d
 
 ## 7. Security and simultaneous sales — launch blockers
 
-This is a multi-user financial application. RLS and stock correctness are mandatory.
+This is a multi-user financial application. server-side authorization and database permissions and stock correctness are mandatory.
 
-1. Enable Row Level Security (RLS) on every exposed table.
+1. Enable Row Level Security (server-side authorization and database permissions) on every exposed table.
 2. Deny access by default; add only required policies.
 3. Sales users may read team dashboard data but can create sales only as themselves through a trusted database function.
 4. Only Admin can manage accounts, products, prices, targets, expenses, cash counts, stock adjustments and voids.
 5. Prevent users from directly changing role, seller ID, sale status, totals or stock movements.
-6. Never put the Supabase service_role key in browser code, GitHub or client-side configuration.
-7. Browser configuration may contain the Supabase project URL and publishable/anon key only. RLS must protect all data.
+6. Never put the database credentials in browser code, GitHub or client-side configuration.
+7. Browser configuration may contain the Render PostgreSQL database URL and publishable/anon key only. server-side authorization and database permissions must protect all data.
 8. Hidden buttons are not security; enforce permissions in PostgreSQL.
 9. Implement a trusted database function such as create_sale(cart_items jsonb) that:
    - Gets the actor from the authenticated session.
@@ -311,7 +311,7 @@ This is a multi-user financial application. RLS and stock correctness are mandat
    - Commits all steps together or rolls all of them back.
 10. If two users attempt to buy the final unit simultaneously, exactly one succeeds. The other receives a clear out-of-stock error.
 11. Implement an Admin-only void function that atomically marks a sale voided, restores stock once, records the reason and writes an audit log. Prevent double voids.
-12. Test RLS and database functions with separate Admin and Sales accounts.
+12. Test server-side authorization and database permissions and database functions with separate Admin and Sales accounts.
 
 ## 8. UI / UX requirements
 
@@ -340,17 +340,17 @@ Complete in order. Verify each step before moving forward.
 - Add .gitignore for local secrets, environment files and editor artifacts.
 - Done when the project opens locally and structure is clear.
 
-### Step 2 — Supabase project and schema
-- Create a Supabase project.
+### Step 2 — Render PostgreSQL project and schema
+- Create a Render PostgreSQL database.
 - Add initial SQL migration for tables, constraints, indexes and helper functions.
-- Enable RLS on every exposed table.
+- Enable server-side authorization and database permissions on every exposed table.
 - Add development-only seed data, clearly marked as fake.
-- Done when migrations apply cleanly and schema can be inspected.
+- Done when migrations apply cleanly and schema can be inspected through the Render database connection.
 
 ### Step 3 — Authentication and roles
-- Configure Supabase Auth.
-- Create Admin securely.
-- Add Admin-only provisioning for the 17 sales accounts.
+- Configure the Fund-POS API authentication.
+- Bootstrap exactly one Head Admin securely using private Render environment variables.
+- Add Head Admin-only provisioning for exactly 17 Sales accounts; enforce the limit in PostgreSQL.
 - Implement profile loading, session persistence, sign-in and sign-out.
 - Test disabled accounts and role restrictions.
 - Done when Admin and Sales users see only permitted data and actions.
@@ -422,7 +422,7 @@ Use fake accounts and products during development, never real fundraising data.
 
 ### Step 12 — Deploy and hand over
 - Configure GitHub Pages for the intended branch and folder.
-- Configure Supabase URL and publishable key safely; ensure RLS protects all data.
+- Configure Render API URL and secure server-side database credentials; never expose DATABASE_URL or JWT_SECRET to the browser.
 - Confirm no secret keys are committed.
 - Add production setup steps in docs/SETUP.md.
 - Create the first Admin and 17 sales accounts securely.
@@ -442,7 +442,7 @@ Use fake accounts and products during development, never real fundraising data.
 - [ ] Expenses and net fund are distinct from gross sales.
 - [ ] Cash verification shows expected, counted and difference.
 - [ ] Financial corrections are audited.
-- [ ] RLS is enabled and tested.
+- [ ] server-side authorization and database permissions is enabled and tested.
 - [ ] No service-role key or other secret is exposed.
 - [ ] Mobile and desktop layouts are usable.
 - [ ] Dark and light themes are readable.
@@ -457,7 +457,7 @@ Use fake accounts and products during development, never real fundraising data.
 - Implement one step at a time and report exactly which files changed.
 - Do not claim a feature is complete unless implemented and tested.
 - Do not invent Supabase credentials or commit secrets.
-- Never weaken RLS to make a feature appear to work.
+- Never weaken server-side authorization and database permissions to make a feature appear to work.
 - Never use browser-only calculations as the source of truth for money or stock.
 - Never silently delete financial history.
 - Avoid unnecessary frameworks, services, banners and dependencies.
