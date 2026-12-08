@@ -69,7 +69,7 @@ Suggested structure:
     │   ├── js/
     │   │   ├── app.js
     │   │   ├── config.js
-    │   │   ├── supabase-client.js
+    │   │   ├── api-client.js
     │   │   ├── auth.js
     │   │   ├── dashboard.js
     │   │   ├── sales.js
@@ -421,7 +421,7 @@ Test:
 Use fake accounts and products during development, never real fundraising data.
 
 ### Step 12 — Deploy and hand over
-- Configure GitHub Pages for the intended branch and folder.
+- Deploy the Node.js API and static frontend through the approved Render Web Service.
 - Configure Render API URL and secure server-side database credentials; never expose DATABASE_URL or JWT_SECRET to the browser.
 - Confirm no secret keys are committed.
 - Add production setup steps in docs/SETUP.md.
@@ -456,12 +456,12 @@ Use fake accounts and products during development, never real fundraising data.
 - Do not assume the repository contains a working app; verify its contents first.
 - Implement one step at a time and report exactly which files changed.
 - Do not claim a feature is complete unless implemented and tested.
-- Do not invent Supabase credentials or commit secrets.
+- Do not invent Render credentials or commit secrets.
 - Never weaken server-side authorization and database permissions to make a feature appear to work.
 - Never use browser-only calculations as the source of truth for money or stock.
 - Never silently delete financial history.
 - Avoid unnecessary frameworks, services, banners and dependencies.
-- Keep the app deployable on GitHub Pages.
+- Keep the app deployable through the Render Web Service; local static preview may remain available for development.
 - If a requirement conflicts with this document, explain the conflict before changing architecture.
 - After each step, run available checks and record the result in handover notes.
 
