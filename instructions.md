@@ -191,13 +191,14 @@ Never expose passwords, tokens or secret keys in logs or exports.
 
 Create SQL migrations under database/migrations. Use UUID primary keys, foreign keys, timestamps and appropriate numeric types.
 
-### profiles
-- id UUID primary key referencing auth.users.id.
-- display_name text not null.
-- role constrained to admin or sales.
+### users
+- id UUID primary key.
+- username unique and required.
+- display_name and password_hash required.
+- role constrained to head_admin or sales.
 - is_active boolean default true.
 - individual_target numeric(12,2) default 0.
-- created_at and updated_at.
+- created_by references users(id); created_at and updated_at.
 
 ### campaigns
 - id UUID primary key.
@@ -224,14 +225,14 @@ Only one active campaign is required for MVP.
 - quantity integer, non-zero, with a documented sign convention.
 - reason text nullable.
 - reference_id UUID nullable (sale or adjustment).
-- created_by UUID references profiles.
+- created_by UUID references users(id).
 - created_at.
 Use a ledger and trusted functions. Never update stock from browser-only state.
 
 ### sales
 - id UUID primary key.
 - sale_number unique human-readable reference.
-- seller_id UUID references profiles.
+- seller_id UUID references users(id).
 - campaign_id UUID references campaigns.
 - total_amount numeric(12,2) not null.
 - status: completed / voided.
@@ -254,7 +255,7 @@ Store product name and unit price snapshots so later product edits do not rewrit
 - description text not null.
 - amount numeric(12,2) not null, check > 0.
 - expense_date date not null.
-- created_by UUID references profiles.
+- created_by UUID references users(id).
 - created_at.
 Preserve an audit trail for edits or reversals.
 
@@ -263,12 +264,12 @@ Preserve an audit trail for edits or reversals.
 - campaign_id UUID references campaigns.
 - expected_amount, counted_amount and difference numeric(12,2) not null.
 - note text nullable.
-- counted_by UUID references profiles.
+- counted_by UUID references users(id).
 - created_at.
 
 ### activity_logs
 - id UUID primary key.
-- actor_id UUID references profiles.
+- actor_id UUID references users(id).
 - action and entity_type text not null.
 - entity_id UUID nullable.
 - details JSONB not null default empty object.
@@ -298,7 +299,7 @@ This is a multi-user financial application. server-side authorization and databa
 7. The browser must never receive DATABASE_URL, a database password, or a direct PostgreSQL connection. All data access goes through the authenticated API.
 8. Hidden buttons are not security; enforce permissions in PostgreSQL.
 9. Implement a trusted database function such as create_sale(cart_items jsonb) that:
-   - Gets the actor from the authenticated session.
+   - Receives the actor UUID from the authenticated API session; the API never accepts a seller UUID from the browser.
    - Verifies the profile is active and has the sales role.
    - Validates active campaign and products.
    - Locks relevant stock rows, or uses an equivalent safe atomic stock-ledger strategy.
@@ -443,7 +444,7 @@ Use fake accounts and products during development, never real fundraising data.
 - [ ] Cash verification shows expected, counted and difference.
 - [ ] Financial corrections are audited.
 - [ ] API role checks and least-privilege database grants are enabled and tested.
-- [ ] No service-role key or other secret is exposed.
+- [ ] No database password, connection string, JWT secret or other secret is exposed.
 - [ ] Mobile and desktop layouts are usable.
 - [ ] Dark and light themes are readable.
 - [ ] CSV report matches database totals.
