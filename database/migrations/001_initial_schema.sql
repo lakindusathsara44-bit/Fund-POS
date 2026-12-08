@@ -94,3 +94,17 @@ BEGIN
  INSERT INTO activity_logs(actor_id,action,entity_type,entity_id,details) VALUES(p_admin,'sale_voided','sale',p_sale,jsonb_build_object('reason',trim(p_reason)));
  PERFORM pg_notify('fund_pos_updates',json_build_object('type','sale_voided','saleId',p_sale)::text);
 END $$;
+-- Serialize Sales account provisioning so concurrent Admin requests cannot exceed 17.
+CREATE OR REPLACE FUNCTION enforce_sales_account_limit() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE current_sales integer;
+BEGIN
+ IF NEW.role='sales' THEN
+  PERFORM pg_advisory_xact_lock(170017);
+  SELECT COUNT(*) INTO current_sales FROM users WHERE role='sales' AND is_active IS NOT NULL;
+  IF current_sales>=17 THEN RAISE EXCEPTION 'The 17 sales accounts are already provisioned'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS sales_account_limit_trigger ON users;
+CREATE TRIGGER sales_account_limit_trigger BEFORE INSERT ON users
+FOR EACH ROW EXECUTE FUNCTION enforce_sales_account_limit();
