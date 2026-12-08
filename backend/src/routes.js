@@ -90,7 +90,7 @@ router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
     ),
     pool.query("SELECT COALESCE(SUM(stock_on_hand),0)::int AS items_remaining FROM products WHERE is_active=true"),
     pool.query(
-      "SELECT u.id,u.display_name,COALESCE(SUM(s.total_amount) FILTER(WHERE s.status='completed' AND s.campaign_id=$1),0)::numeric(12,2) AS sales_amount,COALESCE(SUM(si.quantity) FILTER(WHERE s.status='completed' AND s.campaign_id=$1),0)::int AS items_sold,u.individual_target FROM users u LEFT JOIN sales s ON s.seller_id=u.id LEFT JOIN sale_items si ON si.sale_id=s.id WHERE u.role='sales' AND u.is_active=true GROUP BY u.id ORDER BY sales_amount DESC,u.display_name",
+      "SELECT u.id,u.display_name,COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::numeric(12,2) AS sales_amount,COALESCE((SELECT SUM(si.quantity) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::int AS items_sold,u.individual_target FROM users u WHERE u.role='sales' AND u.is_active=true ORDER BY sales_amount DESC,u.display_name",
       [active.id]
     ),
     pool.query("SELECT COALESCE(SUM(si.quantity),0)::int AS items_sold FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.campaign_id=$1 AND s.status='completed'", [active.id]),
@@ -343,8 +343,8 @@ router.post("/admin/expenses", requireAuth, requireAdmin, asyncRoute(async (req,
     return res.status(400).json({ error: "Enter a description, positive amount and valid date" });
   }
   const result = await pool.query(
-    "INSERT INTO expenses(campaign_id,description,amount,expense_date,created_by) SELECT id,$2,$3,COALESCE($4::date,CURRENT_DATE),$5 FROM campaigns WHERE status='active' RETURNING *",
-    [description.trim(), description.trim(), amount, expenseDate ?? null, req.user.id]
+    "INSERT INTO expenses(campaign_id,description,amount,expense_date,created_by) SELECT id,$1,$2,COALESCE($3::date,CURRENT_DATE),$4 FROM campaigns WHERE status='active' RETURNING *",
+    [description.trim(), amount, expenseDate ?? null, req.user.id]
   );
   if (!result.rowCount) return res.status(409).json({ error: "Create or activate a campaign before recording expenses" });
   await pool.query(
@@ -368,8 +368,8 @@ router.post("/admin/cash-counts", requireAuth, requireAdmin, asyncRoute(async (r
     return res.status(400).json({ error: "Enter a valid non-negative counted amount and optional note" });
   }
   const result = await pool.query(
-    "WITH active AS (SELECT id,opening_cash FROM campaigns WHERE status='active'), totals AS (SELECT a.id,a.opening_cash + COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.campaign_id=a.id AND s.status='completed'),0) - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.campaign_id=a.id),0) AS expected FROM active a) INSERT INTO cash_counts(campaign_id,expected_amount,counted_amount,difference,note,counted_by) SELECT id,expected,$2,$2-expected,$3,$4 FROM totals RETURNING *",
-    [null, countedAmount, note, req.user.id]
+    "WITH active AS (SELECT id,opening_cash FROM campaigns WHERE status='active'), totals AS (SELECT a.id,a.opening_cash + COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.campaign_id=a.id AND s.status='completed'),0) - COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.campaign_id=a.id),0) AS expected FROM active a) INSERT INTO cash_counts(campaign_id,expected_amount,counted_amount,difference,note,counted_by) SELECT id,expected,$1,$1-expected,$2,$3 FROM totals RETURNING *",
+    [countedAmount, note, req.user.id]
   );
   if (!result.rowCount) return res.status(409).json({ error: "Create or activate a campaign before cash verification" });
   await pool.query(
