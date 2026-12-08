@@ -1,4 +1,8 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE TABLE IF NOT EXISTS schema_migrations (
+ version varchar(100) PRIMARY KEY,
+ applied_at timestamptz NOT NULL DEFAULT now()
+);
 CREATE TABLE IF NOT EXISTS users (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), username varchar(40) NOT NULL UNIQUE,
  display_name varchar(100) NOT NULL, password_hash text NOT NULL,
@@ -108,3 +112,5 @@ END $$;
 DROP TRIGGER IF EXISTS sales_account_limit_trigger ON users;
 CREATE TRIGGER sales_account_limit_trigger BEFORE INSERT ON users
 FOR EACH ROW EXECUTE FUNCTION enforce_sales_account_limit();
+
+INSERT INTO schema_migrations(version) VALUES ('001_initial_schema') ON CONFLICT (version) DO NOTHING;
