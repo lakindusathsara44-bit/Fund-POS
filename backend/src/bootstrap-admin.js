@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 const {Pool}=pg;
 const {DATABASE_URL,ADMIN_USERNAME,ADMIN_PASSWORD}=process.env;
 if(!DATABASE_URL||!ADMIN_USERNAME||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<12) throw new Error("Set DATABASE_URL, ADMIN_USERNAME and ADMIN_PASSWORD (minimum 12 characters)");
-const pool=new Pool({connectionString:DATABASE_URL,ssl:process.env.NODE_ENV==="production"?{rejectUnauthorized:false}:undefined,max:1});
+const pool=new Pool({connectionString:DATABASE_URL,ssl:process.env.NODE_ENV==="production"?{rejectUnauthorized:true}:undefined,max:1});
 try {
  const exists=await pool.query("SELECT id FROM users WHERE role='head_admin' LIMIT 1");
  if(exists.rowCount) throw new Error("A Head Admin already exists; bootstrap refused");
