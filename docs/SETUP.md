@@ -13,7 +13,7 @@
 3. Apply `database/migrations/001_initial_schema.sql`, `database/migrations/002_campaign_linked_finance.sql` and `database/migrations/003_application_role_hardening.sql` in order, once each. Check `schema_migrations` to confirm all three are recorded.
 4. Create/use the dedicated `fund_pos_app` application role with read/write access limited to the `fund_pos` database and `public` schema.
 5. Copy the pooled Neon connection string for `fund_pos_app` into private `DATABASE_URL`, and its direct connection string into private `DATABASE_DIRECT_URL` for LISTEN/NOTIFY. Do not put either in GitHub or browser JavaScript.
-6. Configure `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private API environment variables.
+6. Configure `DATABASE_DIRECT_URL`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private API environment variables.
 7. Install dependencies and run `npm run check`.
 8. Run the one-time Head Admin bootstrap command: `npm run bootstrap-admin`.
 9. Head Admin provisions up to 17 individual Sales accounts. Public registration is disabled.
