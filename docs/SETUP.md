@@ -1,21 +1,20 @@
 # Fund-POS setup
 
-## Current repository foundation
+## Frontend foundation
+The current frontend is a static HTML/CSS/JavaScript shell. The API and database are being implemented separately.
 
-This is a static HTML/CSS/JavaScript project and requires no package installation or build command.
+## Render backend
+1. Create a Render PostgreSQL instance on a persistent paid plan before storing real fundraising records. Render Free Postgres expires after 30 days and has no backups.
+2. Apply database/migrations/001_initial_schema.sql to the database.
+3. Create a Render Web Service from the approved feature branch. Set the root directory to backend, build command to npm install, start command to npm start, and health check to /health.
+4. Set DATABASE_URL, JWT_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_DISPLAY_NAME, ALLOWED_ORIGINS and NODE_ENV as private environment variables in Render.
+5. Run the one-time Head Admin bootstrap command: npm run bootstrap-admin.
+6. Head Admin provisions up to 17 individual Sales accounts. Public registration is disabled.
 
-1. Clone or download the repository.
-2. Open `index.html` in a modern browser, or serve the folder using a local static HTTP server.
-3. The theme control switches between dark and light modes and remembers the selected theme in that browser.
+Never put DATABASE_URL, JWT_SECRET or Admin credentials in GitHub or browser JavaScript. Never use the Free 30-day database for actual fundraising data.
 
-## Backend setup — not yet configured
+## Realtime and security
+The API authenticates users with bcrypt password hashes and signed JWTs. PostgreSQL is the source of truth for prices, stock and totals. Sales are written through a transaction-backed database function. Realtime events are hints only; clients must refresh authoritative dashboard data after reconnecting.
 
-The next implementation stage is Supabase. Do not enter real fundraising data until the schema, authentication, Row Level Security (RLS), and trusted database functions have been implemented and tested.
-
-The production account plan is 17 individual Sales User accounts plus one separate Head Admin account. Accounts must be provisioned securely through Supabase Auth; never share credentials or store plaintext passwords.
-
-## GitHub Pages
-
-The app is designed for static GitHub Pages hosting. Once the backend integration is complete, configure the repository's Pages source to the approved production branch and verify the live app from separate devices.
-
-Do not add a service-role key to GitHub Pages or any browser JavaScript. Only a Supabase publishable/anon key may be used client-side, protected by strict RLS policies.
+## Production readiness
+Before real use, finish and test all admin/product/expense/report routes, frontend login and POS screens, database migration and backup procedures, concurrent checkout tests, and deployment from separate devices. A feature is not production-ready merely because the API starts.
