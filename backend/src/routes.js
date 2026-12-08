@@ -2,6 +2,7 @@ import { Router } from "express";
 import { pool } from "./db.js";
 import { liveEvents } from "./events.js";
 import { issueToken, requireAuth, requireAdmin, verifyPassword, hashPassword } from "./auth.js";
+import { isValidUsername, isValidMoney, isValidQuantity, isValidDate } from "./validation.js";
 
 export const router = Router();
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -150,9 +151,9 @@ router.get("/sales", requireAuth, asyncRoute(async (req, res) => {
 
 router.post("/admin/users", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { username, displayName, password, individualTarget = 0 } = req.body || {};
-  if (!/^[a-z0-9._-]{3,40}$/i.test(username || "") || typeof displayName !== "string" ||
+  if (!isValidUsername(username) || typeof displayName !== "string" ||
       !displayName.trim() || typeof password !== "string" || password.length < 12 ||
-      !Number.isFinite(Number(individualTarget)) || Number(individualTarget) < 0) {
+      !isValidMoney(individualTarget)) {
     return res.status(400).json({ error: "Provide a valid username, display name, password (minimum 12 characters) and non-negative target" });
   }
   try {
@@ -192,8 +193,8 @@ router.patch("/admin/users/:id/status", requireAuth, requireAdmin, asyncRoute(as
 router.post("/admin/campaigns", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { name, teamTarget = 0, openingCash = 0, startsAt = null, endsAt = null, activate = false } = req.body || {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
-      !Number.isFinite(Number(teamTarget)) || Number(teamTarget) < 0 ||
-      !Number.isFinite(Number(openingCash)) || Number(openingCash) < 0 ||
+      !isValidMoney(teamTarget) ||
+      !isValidMoney(openingCash) ||
       typeof activate !== "boolean") {
     return res.status(400).json({ error: "Enter a campaign name, valid non-negative targets and opening cash" });
   }
@@ -239,7 +240,7 @@ router.get("/admin/campaigns", requireAuth, requireAdmin, asyncRoute(async (_req
 router.post("/admin/products", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { name, sku = null, sellingPrice, openingStock = 0 } = req.body || {};
   if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
-      !Number.isFinite(Number(sellingPrice)) || Number(sellingPrice) < 0 ||
+      !isValidMoney(sellingPrice) ||
       !Number.isInteger(Number(openingStock)) || Number(openingStock) < 0 || Number(openingStock) > 1000000 ||
       (sku !== null && (typeof sku !== "string" || sku.length > 60))) {
     return res.status(400).json({ error: "Enter a product name, valid selling price and whole-number opening stock" });
@@ -294,8 +295,7 @@ router.patch("/admin/products/:id", requireAuth, requireAdmin, asyncRoute(async 
 
 router.post("/admin/products/:id/stock-adjustments", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { direction, quantity, reason } = req.body || {};
-  if (!["addition", "removal"].includes(direction) || !Number.isInteger(Number(quantity)) ||
-      Number(quantity) < 1 || Number(quantity) > 1000000 ||
+  if (!["addition", "removal"].includes(direction) || !isValidQuantity(quantity) ||
       typeof reason !== "string" || reason.trim().length < 5 || reason.length > 240) {
     return res.status(400).json({ error: "Provide addition/removal, a positive whole quantity and a reason (at least 5 characters)" });
   }
@@ -338,7 +338,7 @@ router.get("/admin/expenses", requireAuth, requireAdmin, asyncRoute(async (_req,
 router.post("/admin/expenses", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { description, amount, expenseDate } = req.body || {};
   if (typeof description !== "string" || !description.trim() || description.trim().length > 240 ||
-      !Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
+      !isValidMoney(amount, { allowZero: false }) ||
       (expenseDate !== undefined && !validDate(expenseDate))) {
     return res.status(400).json({ error: "Enter a description, positive amount and valid date" });
   }
@@ -364,7 +364,7 @@ router.get("/admin/cash-counts", requireAuth, requireAdmin, asyncRoute(async (_r
 router.post("/admin/cash-counts", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const countedAmount = req.body?.countedAmount;
   const note = req.body?.note == null ? null : String(req.body.note).trim();
-  if (!Number.isFinite(Number(countedAmount)) || Number(countedAmount) < 0 || (note && note.length > 500)) {
+  if (!isValidMoney(countedAmount) || (note && note.length > 500)) {
     return res.status(400).json({ error: "Enter a valid non-negative counted amount and optional note" });
   }
   const result = await pool.query(
