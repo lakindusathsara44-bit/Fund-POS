@@ -53,10 +53,10 @@ Later features: PDF reports, barcode scanning, advanced analytics, offline sale 
 ## 3. Technology and repository rules
 
 - Frontend: semantic HTML, CSS and Vanilla JavaScript (ES modules).
-- Backend/database: Render-managed PostgreSQL.
+- Backend/database: Neon PostgreSQL, accessed only through the Node.js API.
 - Authentication: Node.js API with bcrypt password hashes and signed JWT sessions.
 - Live updates: PostgreSQL LISTEN/NOTIFY delivered by the API through authenticated Server-Sent Events (SSE), with polling fallback.
-- Hosting: Render Web Service (serves the app and API).
+- Hosting: Render Web Service may host the Node.js API; Neon hosts PostgreSQL.
 - Version control: GitHub.
 - Keep the first version static and easy to deploy. Do not introduce React, a build system, Railway, Netlify or another backend unless the owner approves the change.
 
@@ -289,13 +289,13 @@ Important logs are written by trusted database functions. Users cannot edit or d
 
 This is a multi-user financial application. server-side authorization and database permissions and stock correctness are mandatory.
 
-1. Enable Row Level Security (server-side authorization and database permissions) on every exposed table.
-2. Deny access by default; add only required policies.
+1. Keep PostgreSQL reachable only from the backend; do not expose a browser-facing database API.
+2. Use a least-privilege Neon application role scoped to the Fund-POS database; do not use the project owner role for routine API queries.
 3. Sales users may read team dashboard data but can create sales only as themselves through a trusted database function.
 4. Only Admin can manage accounts, products, prices, targets, expenses, cash counts, stock adjustments and voids.
 5. Prevent users from directly changing role, seller ID, sale status, totals or stock movements.
 6. Never put the database credentials in browser code, GitHub or client-side configuration.
-7. Browser configuration may contain the Render PostgreSQL database URL and publishable/anon key only. server-side authorization and database permissions must protect all data.
+7. The browser must never receive DATABASE_URL, a database password, or a direct PostgreSQL connection. All data access goes through the authenticated API.
 8. Hidden buttons are not security; enforce permissions in PostgreSQL.
 9. Implement a trusted database function such as create_sale(cart_items jsonb) that:
    - Gets the actor from the authenticated session.
@@ -340,12 +340,12 @@ Complete in order. Verify each step before moving forward.
 - Add .gitignore for local secrets, environment files and editor artifacts.
 - Done when the project opens locally and structure is clear.
 
-### Step 2 — Render PostgreSQL project and schema
-- Create a Render PostgreSQL database.
+### Step 2 — Neon PostgreSQL project and schema
+- Use the dedicated Neon project `fund-pos` in Singapore and its `fund_pos` database.
 - Add initial SQL migration for tables, constraints, indexes and helper functions.
-- Enable server-side authorization and database permissions on every exposed table.
+- Keep PostgreSQL private to the API; use a dedicated least-privilege application role and never expose database credentials to the browser.
 - Add development-only seed data, clearly marked as fake.
-- Done when migrations apply cleanly and schema can be inspected through the Render database connection.
+- Done when migrations apply cleanly and the schema can be inspected through the Neon database connection.
 
 ### Step 3 — Authentication and roles
 - Configure the Fund-POS API authentication.
@@ -421,8 +421,8 @@ Test:
 Use fake accounts and products during development, never real fundraising data.
 
 ### Step 12 — Deploy and hand over
-- Deploy the Node.js API and static frontend through the approved Render Web Service.
-- Configure Render API URL and secure server-side database credentials; never expose DATABASE_URL or JWT_SECRET to the browser.
+- Deploy the Node.js API on the approved Render Web Service; keep Neon DATABASE_URL in private server-side environment variables.
+- Configure the API URL and secure Neon DATABASE_URL and JWT_SECRET as private server-side environment variables; never expose them to the browser.
 - Confirm no secret keys are committed.
 - Add production setup steps in docs/SETUP.md.
 - Create the first Admin and 17 sales accounts securely.
@@ -442,7 +442,7 @@ Use fake accounts and products during development, never real fundraising data.
 - [ ] Expenses and net fund are distinct from gross sales.
 - [ ] Cash verification shows expected, counted and difference.
 - [ ] Financial corrections are audited.
-- [ ] server-side authorization and database permissions is enabled and tested.
+- [ ] API role checks and least-privilege database grants are enabled and tested.
 - [ ] No service-role key or other secret is exposed.
 - [ ] Mobile and desktop layouts are usable.
 - [ ] Dark and light themes are readable.
@@ -461,7 +461,7 @@ Use fake accounts and products during development, never real fundraising data.
 - Never use browser-only calculations as the source of truth for money or stock.
 - Never silently delete financial history.
 - Avoid unnecessary frameworks, services, banners and dependencies.
-- Keep the app deployable through the Render Web Service; local static preview may remain available for development.
+- Keep the app deployable as a static frontend plus a Node.js API; Render may host the API and Neon hosts PostgreSQL.
 - If a requirement conflicts with this document, explain the conflict before changing architecture.
 - After each step, run available checks and record the result in handover notes.
 
