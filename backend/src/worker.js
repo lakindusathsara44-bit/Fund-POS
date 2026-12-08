@@ -30,6 +30,19 @@ async function getNodeHandler(workerEnv) {
 
 export default {
   async fetch(request, workerEnv, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/auth/login" && request.method === "POST") {
+      const body = await request.clone().json().catch(() => ({}));
+      const username = String(body?.username || "").trim().toLowerCase().slice(0, 80) || "unknown";
+      const ip = request.headers.get("cf-connecting-ip") || "unknown";
+      const result = await workerEnv.LOGIN_RATE_LIMITER.limit({ key: ip + ":" + username });
+      if (!result.success) {
+        return Response.json(
+          { error: "Too many login attempts. Please wait before trying again." },
+          { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store" } }
+        );
+      }
+    }
     const handler = await getNodeHandler(workerEnv);
     return handler.fetch(request, workerEnv, ctx);
   }
