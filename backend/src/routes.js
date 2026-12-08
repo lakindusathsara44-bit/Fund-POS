@@ -20,7 +20,7 @@ async function inTransaction(work) {
     await client.query("ROLLBACK");
     throw error;
   } finally {
-    client.release();
+    await client.release();
   }
 }
 
