@@ -7,7 +7,7 @@ import { isValidUsername, isValidMoney, isValidQuantity, isValidDate } from "./v
 export const router = Router();
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const money = value => Number(value).toFixed(2);
-const validDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+const validDate = isValidDate;
 const csvCell = value => '"' + String(value ?? "").replaceAll('"', '""') + '"';
 
 async function inTransaction(work) {
