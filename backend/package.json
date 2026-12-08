@@ -9,7 +9,8 @@
     "check": "node --check src/server.js && node --check src/app.js && node --check src/worker.js && node --check src/routes.js && node --check src/auth.js && node --check src/db.js && node --check src/validation.js && node --input-type=module --check < ../assets/js/app.js && node --input-type=module --check < ../assets/js/api-client.js",
     "test": "node --test",
     "dev": "wrangler dev --config wrangler.jsonc",
-    "deploy": "wrangler deploy --config wrangler.jsonc"
+    "deploy": "wrangler deploy --config wrangler.jsonc",
+    "postinstall": "node scripts/patch-workers-deps.js"
   },
   "engines": {
     "node": ">=20"
@@ -24,5 +25,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.44.0"
+  },
+  "overrides": {
+    "iconv-lite": "0.7.0"
   }
 }
