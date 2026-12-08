@@ -12,12 +12,17 @@ export async function api(path, options = {}) {
   const token = getToken();
   if (token) headers.set("Authorization", "Bearer " + token);
   if (options.body !== undefined && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  const response = await fetch(base + "/api" + path, {
-    ...options,
-    headers,
-    body: options.body === undefined || options.body instanceof FormData ? options.body : JSON.stringify(options.body),
-    cache: "no-store"
-  });
+  let response;
+  try {
+    response = await fetch(base + "/api" + path, {
+      ...options,
+      headers,
+      body: options.body === undefined || options.body instanceof FormData ? options.body : JSON.stringify(options.body),
+      cache: "no-store"
+    });
+  } catch {
+    throw new Error("Cannot connect to the Fund-POS server. No API URL needs to be entered. The server may not be deployed yet or may be temporarily unavailable. Please contact the Head Admin.");
+  }
   if (!response.ok) {
     let message = "Request failed (" + response.status + ")";
     try { message = (await response.json()).error || message; } catch {}
