@@ -70,7 +70,7 @@ router.get("/campaigns/active", requireAuth, asyncRoute(async (_req, res) => {
   res.json({ campaign: result.rows[0] || null });
 }));
 
-router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
+router.get("/dashboard", requireAuth, asyncRoute(async (req, res) => {
   const campaign = await pool.query("SELECT id,name,team_target,opening_cash FROM campaigns WHERE status='active' LIMIT 1");
   const active = campaign.rows[0];
   if (!active) {
@@ -82,7 +82,14 @@ router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
     return res.json({
       campaign: null,
       totals: { gross_sales: 0, expenses: 0, net_fund: 0, team_target: 0, progress_percent: 0, completed_sales: 0, items_sold: 0, items_remaining: inventory.rows[0].items_remaining, active_users: users.rows[0].active_users },
-      team: team.rows
+      team: team.rows,
+      personal: req.user.role === "sales" ? {
+        sales_amount: "0.00",
+        items_sold: 0,
+        individual_target: team.rows.find(row => row.id === req.user.id)?.individual_target ?? "0.00",
+        progress_percent: 0,
+        completed_sales: 0
+      } : null
     });
   }
   const [totals, inventory, team, sold, users] = await Promise.all([
@@ -92,7 +99,7 @@ router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
     ),
     pool.query("SELECT COALESCE(SUM(stock_on_hand),0)::int AS items_remaining FROM products WHERE is_active=true"),
     pool.query(
-      "SELECT u.id,u.display_name,COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::numeric(12,2) AS sales_amount,COALESCE((SELECT SUM(si.quantity) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::int AS items_sold,u.individual_target FROM users u WHERE u.role='sales' AND u.is_active=true ORDER BY sales_amount DESC,u.display_name",
+      "SELECT u.id,u.display_name,COALESCE((SELECT SUM(s.total_amount) FROM sales s WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::numeric(12,2) AS sales_amount,COALESCE((SELECT SUM(si.quantity) FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed'),0)::int AS items_sold,(SELECT COUNT(*)::int FROM sales s WHERE s.seller_id=u.id AND s.campaign_id=$1 AND s.status='completed') AS completed_sales,u.individual_target FROM users u WHERE u.role='sales' AND u.is_active=true ORDER BY sales_amount DESC,u.display_name",
       [active.id]
     ),
     pool.query("SELECT COALESCE(SUM(si.quantity),0)::int AS items_sold FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.campaign_id=$1 AND s.status='completed'", [active.id]),
@@ -115,13 +122,28 @@ router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
       items_remaining: inventory.rows[0].items_remaining,
       active_users: users.rows[0].active_users
     },
-    team: team.rows
+    team: team.rows,
+    personal: req.user.role === "sales" ? (() => {
+      const row = team.rows.find(item => item.id === req.user.id);
+      if (!row) return null;
+      const amount = Number(row.sales_amount);
+      const target = Number(row.individual_target);
+      return {
+        sales_amount: money(amount),
+        items_sold: row.items_sold,
+        individual_target: money(target),
+        progress_percent: target > 0 ? Math.round(amount / target * 10000) / 100 : 0,
+        completed_sales: row.completed_sales
+      };
+    })() : null
   });
 }));
 
-router.get("/products", requireAuth, asyncRoute(async (_req, res) => {
+router.get("/products", requireAuth, asyncRoute(async (req, res) => {
+  const includeInactive = req.user.role === "head_admin" && req.query.includeInactive === "true";
   const result = await pool.query(
-    "SELECT id,name,sku,selling_price,stock_on_hand,is_active,created_at FROM products WHERE is_active=true ORDER BY name"
+    "SELECT id,name,sku,selling_price,stock_on_hand,is_active,created_at FROM products WHERE ($1::boolean OR is_active=true) ORDER BY is_active DESC,name",
+    [includeInactive]
   );
   res.json({ products: result.rows });
 }));

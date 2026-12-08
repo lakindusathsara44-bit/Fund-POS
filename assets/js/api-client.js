@@ -1,23 +1,13 @@
-const API_KEY = "fund-pos-api-url";
+const API_BASE_URL = "https://fund-pos-api.onrender.com";
 const TOKEN_KEY = "fund-pos-session";
 
-export function getApiBase() {
-  return (localStorage.getItem(API_KEY) || "").replace(/\/+$/, "");
-}
-export function setApiBase(value) {
-  const url = String(value || "").trim().replace(/\/+$/, "");
-  if (!/^https:\/\//i.test(url) && !/^http:\/\/localhost(?::\d+)?$/i.test(url)) {
-    throw new Error("Use an HTTPS API URL (localhost is allowed for development).");
-  }
-  localStorage.setItem(API_KEY, url);
-}
+export function getApiBase() { return API_BASE_URL; }
 export function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
 export function setToken(value) { sessionStorage.setItem(TOKEN_KEY, value); }
 export function clearSession() { sessionStorage.removeItem(TOKEN_KEY); }
 
 export async function api(path, options = {}) {
   const base = getApiBase();
-  if (!base) throw new Error("Set the Fund-POS API URL in Settings before signing in.");
   const headers = new Headers(options.headers || {});
   const token = getToken();
   if (token) headers.set("Authorization", "Bearer " + token);
