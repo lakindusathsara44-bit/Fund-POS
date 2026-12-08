@@ -10,7 +10,7 @@ Base path: `/api`. Protected routes require `Authorization: Bearer <JWT>`. Token
 - `GET /campaigns/active` — active campaign.
 - `GET /dashboard` — active-campaign totals and team progress.
 - `GET /products` — active products and current stock.
-- `POST /sales` — create a sale with `{ "items": [{ "productId": "UUID", "quantity": 1 }] }`; seller identity and prices come from the authenticated server/database.
+- `POST /sales` — create a sale with `{ "requestKey": "UUID", "items": [{ "productId": "UUID", "quantity": 1 }] }`; reuse the same request key for retries. Seller identity and prices come from the authenticated server/database.
 - `GET /sales?from=YYYY-MM-DD&to=YYYY-MM-DD` — Head Admin sees all; Sales users see only their own.
 - `GET /events` — authenticated SSE refresh hints.
 
