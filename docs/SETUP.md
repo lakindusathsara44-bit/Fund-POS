@@ -10,7 +10,7 @@
 ## Database setup
 1. Open the Neon project named `fund-pos`.
 2. Use the `main` branch and `fund_pos` database.
-3. Apply `database/migrations/001_initial_schema.sql` and `database/migrations/002_campaign_linked_finance.sql` in order, once each. Check `schema_migrations` to confirm both are recorded.
+3. Apply `database/migrations/001_initial_schema.sql` `database/migrations/002_campaign_linked_finance.sql` and `database/migrations/003_application_role_hardening.sql` in order, once each. Check `schema_migrations` to confirm both are recorded.
 4. Create/use the dedicated `fund_pos_app` application role with read/write access limited to the `fund_pos` database and `public` schema.
 5. Copy the pooled Neon connection string for `fund_pos_app` into the API host's private `DATABASE_URL` environment variable. Do not put it in GitHub or browser JavaScript.
 6. Configure `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private API environment variables.
