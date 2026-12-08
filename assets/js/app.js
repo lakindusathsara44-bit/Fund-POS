@@ -1,4 +1,4 @@
-import { api, getToken, setToken, clearSession, connectEvents, downloadCsv } from "./api-client.js";
+import { api, getToken, setToken, clearSession, connectEvents, downloadCsv } from "./api-client.js?v=20261208-1";
 const root=document.querySelector("#app"),toastNode=document.querySelector("#toast");
 const themeKey="fund-pos-theme";let user=null,page="dashboard",cart=new Map(),pendingSaleKey=null,liveStop=null,liveTimer=null,toastTimer;
 const money=v=>"Rs. "+Number(v||0).toLocaleString("en-LK",{minimumFractionDigits:2,maximumFractionDigits:2});
