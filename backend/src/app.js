@@ -8,14 +8,10 @@ export const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-const origins = (process.env.ALLOWED_ORIGINS || "")
-  .split(",")
-  .map(value => value.trim())
-  .filter(Boolean);
-
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
+    const origins = (process.env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
     if (!origin || origins.includes(origin)) return callback(null, true);
     return callback(new Error("Origin not allowed"));
   },
