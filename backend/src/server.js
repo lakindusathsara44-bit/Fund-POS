@@ -76,7 +76,7 @@ function scheduleReconnect() {
 async function connectNotifications() {
   if (shuttingDown) return;
   const client = new Client({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: process.env.DATABASE_DIRECT_URL || process.env.DATABASE_URL,
     ssl: { rejectUnauthorized: true },
     application_name: "fund-pos-events"
   });
