@@ -9,6 +9,6 @@ Applied migrations:
 - `migrations/002_campaign_linked_finance.sql` — links expenses and cash counts to campaigns and validates cash-count arithmetic.
 - `migrations/003_application_role_hardening.sql` — restricts the API role, prevents direct sale/audit-log mutation and grants protected sale/void function execution.
 
-Both migrations are applied to the current Neon `fund_pos` database and recorded in `schema_migrations`.
+All three migrations are applied to the current Neon `fund_pos` database and recorded in `schema_migrations`.
 
 The API connects using a dedicated least-privilege application role. Never use the project owner credentials for routine application queries. Never store connection strings or passwords in this folder, GitHub, browser JavaScript, or public logs.
