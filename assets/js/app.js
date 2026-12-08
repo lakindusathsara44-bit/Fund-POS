@@ -1,6 +1,6 @@
 import { api, getApiBase, setApiBase, getToken, setToken, clearSession, connectEvents, downloadCsv } from "./api-client.js";
 const root=document.querySelector("#app"),toastNode=document.querySelector("#toast");
-const themeKey="fund-pos-theme";let user=null,page="dashboard",cart=new Map(),liveStop=null,liveTimer=null,toastTimer;
+const themeKey="fund-pos-theme";let user=null,page="dashboard",cart=new Map(),pendingSaleKey=null,liveStop=null,liveTimer=null,toastTimer;
 const money=v=>"Rs. "+Number(v||0).toLocaleString("en-LK",{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
@@ -61,9 +61,9 @@ root.addEventListener("click",async ev=>{
  const action=ev.target.closest("[data-action]")?.dataset.action;
  if(action==="theme"){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");if(user){root.innerHTML=shell("");await renderPage();}else if(getApiBase())login();else settingsLogin();}
  if(action==="api-settings")settingsLogin();
- if(action==="logout"){clearSession();user=null;cart.clear();stopLive();login();}
+ if(action==="logout"){clearSession();user=null;cart.clear();pendingSaleKey=null;stopLive();login();}
  if(action==="refresh")renderPage();
- if(action==="checkout"){const items=[...cart.values()].map(x=>({productId:x.id,quantity:x.quantity}));if(!items.length)return;const b=ev.target.closest("button");b.disabled=true;try{const r=await api("/sales",{method:"POST",body:{items}});cart.clear();notify("Sale saved: "+money(r.sale.total_amount));page="history";await renderPage();}catch(e){notify(e.message,true);b.disabled=false;await renderPage();}}
+ if(action==="checkout"){const items=[...cart.values()].map(x=>({productId:x.id,quantity:x.quantity}));if(!items.length)return;const b=ev.target.closest("button");b.disabled=true;if(!pendingSaleKey)pendingSaleKey=crypto.randomUUID();try{const r=await api("/sales",{method:"POST",body:{items,requestKey:pendingSaleKey}});cart.clear();pendingSaleKey=null;notify("Sale saved: "+money(r.sale.total_amount));page="history";await renderPage();}catch(e){notify(e.message,true);b.disabled=false;await renderPage();}}
  if(action==="csv"){try{await downloadCsv("/admin/reports/sales.csv");notify("CSV report downloaded.");}catch(e){notify(e.message,true);}}
 });
 root.addEventListener("submit",async ev=>{
