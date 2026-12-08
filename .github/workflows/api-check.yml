@@ -1,0 +1,28 @@
+name: Fund-POS API checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "database/**"
+      - ".github/workflows/api-check.yml"
+  push:
+    branches: [feature/render-postgres-backend]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm install --package-lock-only --ignore-scripts
+      - run: npm install
+      - run: npm run check
