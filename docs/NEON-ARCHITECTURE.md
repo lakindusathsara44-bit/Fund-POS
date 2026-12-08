@@ -44,4 +44,4 @@ Render may host the Node.js API:
 Set `DATABASE_URL`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private environment variables. Run the schema migration once, then run `npm run bootstrap-admin` once. Never commit secrets.
 
 ## Current readiness
-The Neon project, dedicated application role and both schema migrations have been provisioned and verified. The API and frontend are still under development. Product/campaign/expense/cash/report endpoints, full UI, automated tests, concurrent checkout verification and live deployment remain required before real fundraising records are entered.
+The Neon project, dedicated application role and both schema migrations have been provisioned and verified. The API and frontend are still under development. Campaign/product/expense/cash/report APIs and initial responsive UI are implemented on the feature branch. Automated integration and concurrency tests, production deployment, account bootstrap and two-device verification remain required before real fundraising records are entered.
