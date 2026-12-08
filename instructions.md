@@ -1,15 +1,15 @@
 # Fund-POS — Step-by-Step Implementation Instructions
 
-**Purpose:** A shared fundraising POS for 12 individual sales users and an administrator.
+**Purpose:** A shared fundraising POS for 17 individual sales users plus one separate Head Admin account (18 accounts total).
 **Priority:** Deliver a reliable MVP quickly. Build in small, testable steps. Do not over-engineer.
 
 ## 1. Agreed product requirements
 
 ### Owner's requirements
-- Support 12 users, each with an individual account.
+- Support 17 users, each with an individual account.
 - Show the current fund / total collected amount.
 - Show items sold and items remaining.
-- Show each user's own progress and the other 11 users' progress.
+- Show each user's own progress and the other 16 users' progress.
 - Show total money collected by the team.
 - Show each user's sold items, quantities and sales amount.
 - Show remaining inventory.
@@ -36,12 +36,12 @@
 
 The first usable version must include:
 1. Admin campaign setup, target, products, prices and opening stock.
-2. Admin provisioning of 12 separate sales accounts.
+2. Head Admin provisioning of 17 separate sales accounts.
 3. Each user can sign in and record a sale.
 4. Stock is validated and reduced safely in the database.
 5. Team totals and stock update for all users.
 6. Dashboard with fund, sales, stock and progress.
-7. Team page with all 12 users' progress.
+7. Team page with all 17 users' progress.
 8. Sales history with seller, items, quantities, date and total.
 9. Admin expense entry and cash verification.
 10. Audited sale voids and stock corrections. Never silently delete financial records.
@@ -91,7 +91,7 @@ Keep modules focused. Create files when implementing their functionality, not as
 
 ### Admin
 - Configure campaign name, dates and team target.
-- Create / invite, disable and manage 12 sales accounts.
+- Create / invite, disable and manage 17 sales accounts.
 - Set display names and individual targets.
 - Add, edit and deactivate products.
 - Set selling prices and opening stock.
@@ -107,7 +107,7 @@ Keep modules focused. Create files when implementing their functionality, not as
 - View products and remaining stock.
 - Cannot change prices, opening stock, another user's sales, expenses, campaign targets or roles.
 
-Admin is separate from the 12 sales-user slots. Do not use a shared login. Never store plaintext passwords. Use Supabase Auth and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
+The single Head Admin account is separate from the 17 sales-user accounts. Total provisioned accounts: 18. Do not use a shared login. Never store plaintext passwords. Use Supabase Auth and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
 
 ## 5. Core screens
 
@@ -144,7 +144,7 @@ Formula: Remaining stock = opening stock + approved additions - valid sold quant
 Every stock change must have an actor and reason.
 
 ### 5.5 Team Progress
-Show all 12 users:
+Show all 17 users:
 - Display name.
 - Items sold (quantity).
 - Sales amount.
@@ -350,7 +350,7 @@ Complete in order. Verify each step before moving forward.
 ### Step 3 — Authentication and roles
 - Configure Supabase Auth.
 - Create Admin securely.
-- Add Admin-only provisioning for the 12 sales accounts.
+- Add Admin-only provisioning for the 17 sales accounts.
 - Implement profile loading, session persistence, sign-in and sign-out.
 - Test disabled accounts and role restrictions.
 - Done when Admin and Sales users see only permitted data and actions.
@@ -382,7 +382,7 @@ Complete in order. Verify each step before moving forward.
 - Done when one user's sale updates other users' views, or the refresh fallback works.
 
 ### Step 8 — Team progress and leaderboard
-- Show all 12 users, sold quantity, sales amount and target progress.
+- Show all 17 users, sold quantity, sales amount and target progress.
 - Highlight the signed-in user's row.
 - Sort by the documented leaderboard metric.
 - Done when team figures reconcile with valid sales.
@@ -403,7 +403,7 @@ Complete in order. Verify each step before moving forward.
 ### Step 11 — Full testing
 Test:
 - Admin and Sales sign-in.
-- 12 sales accounts can be managed.
+- 17 sales accounts can be managed.
 - Unauthorized users cannot access Admin actions or mutate protected data.
 - User cannot create a sale as another user.
 - Zero, negative, fractional or excessive quantities are rejected.
@@ -425,14 +425,14 @@ Use fake accounts and products during development, never real fundraising data.
 - Configure Supabase URL and publishable key safely; ensure RLS protects all data.
 - Confirm no secret keys are committed.
 - Add production setup steps in docs/SETUP.md.
-- Create the first Admin and 12 sales accounts securely.
+- Create the first Admin and 17 sales accounts securely.
 - Enter real campaign target, products, prices and opening stock only after verification.
 - Test the live site from two separate devices/browsers.
 - Done when a sale entered on one device appears correctly on another.
 
 ## 10. Definition of Done
 
-- [ ] 12 individual sales accounts plus Admin work.
+- [ ] 17 individual sales accounts plus Admin work.
 - [ ] All users share one consistent cloud database.
 - [ ] Sales are attributed to the authenticated user.
 - [ ] Concurrent sales cannot reduce stock below zero.
