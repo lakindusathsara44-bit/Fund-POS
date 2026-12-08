@@ -1,7 +1,6 @@
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
 import { router } from "./routes.js";
 import { pool } from "./db.js";
 
@@ -25,17 +24,27 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
-let loginLimiter;
+const loginAttempts = new Map();
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 app.use("/api/auth/login", (req, res, next) => {
-  // express-rate-limit starts its cleanup timer when constructed. Defer that
-  // construction until a real request is being handled by the Worker.
-  loginLimiter ||= rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 10,
-    standardHeaders: true,
-    legacyHeaders: false
-  });
-  return loginLimiter(req, res, next);
+  const now = Date.now();
+  const key = req.ip || req.get("cf-connecting-ip") || "unknown";
+  let entry = loginAttempts.get(key);
+  if (!entry || now - entry.startedAt >= LOGIN_WINDOW_MS) {
+    entry = { startedAt: now, count: 0 };
+  }
+  if (entry.count >= 10) {
+    res.set("Retry-After", String(Math.max(1, Math.ceil((entry.startedAt + LOGIN_WINDOW_MS - now) / 1000))));
+    return res.status(429).json({ error: "Too many login attempts. Please wait before trying again." });
+  }
+  entry.count += 1;
+  loginAttempts.set(key, entry);
+  if (loginAttempts.size > 4096) {
+    for (const [ip, attempt] of loginAttempts) {
+      if (now - attempt.startedAt >= LOGIN_WINDOW_MS) loginAttempts.delete(ip);
+    }
+  }
+  next();
 });
 
 app.get("/health", async (_req, res, next) => {
