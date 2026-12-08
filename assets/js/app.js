@@ -58,7 +58,7 @@ root.addEventListener("click",async ev=>{
  const voidSale=ev.target.closest("[data-void-sale]");if(voidSale){const reason=prompt("Reason for voiding this sale (minimum 5 characters):");if(reason===null)return;try{await api("/admin/sales/"+voidSale.dataset.voidSale+"/void",{method:"POST",body:{reason}});notify("Sale voided and stock restored.");await renderPage();}catch(e){notify(e.message,true);}return;}
  const themeChoice=ev.target.closest("[data-theme-choice]");if(themeChoice){applyTheme(themeChoice.dataset.themeChoice);root.innerHTML=shell("");await renderPage();return;}
  const action=ev.target.closest("[data-action]")?.dataset.action;
- if(action==="theme"){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");if(user){root.innerHTML=shell("");await renderPage();}else if(getApiBase())login();else settingsLogin();}
+ if(action==="theme"){applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");if(user){root.innerHTML=shell("");await renderPage();}else login();}
  if(action==="logout"){clearSession();user=null;cart.clear();pendingSaleKey=null;stopLive();login();}
  if(action==="refresh")renderPage();
  if(action==="checkout"){const items=[...cart.values()].map(x=>({productId:x.id,quantity:x.quantity}));if(!items.length)return;const b=ev.target.closest("button");b.disabled=true;if(!pendingSaleKey)pendingSaleKey=crypto.randomUUID();try{const r=await api("/sales",{method:"POST",body:{items,requestKey:pendingSaleKey}});cart.clear();pendingSaleKey=null;notify("Sale saved: "+money(r.sale.total_amount));page="history";await renderPage();}catch(e){notify(e.message,true);b.disabled=false;await renderPage();}}
