@@ -4,7 +4,7 @@ A shared fundraising point-of-sale system for **17 Sales Users and one separate 
 
 ## Current status
 
-The Neon database foundation, core API routes and responsive POS screens are implemented. The backend is being migrated to Cloudflare Workers + Hyperdrive while retaining the existing Neon PostgreSQL database. Do not enter real fundraising records until deployment, Head Admin bootstrap and full integration/security tests are complete.
+The Neon database foundation, core API routes and responsive POS screens are implemented. The API is deployed on Cloudflare Workers + Hyperdrive and connected to the existing Neon PostgreSQL database; the health check confirms database connectivity. The first Head Admin account is not yet provisioned, and authenticated checkout/concurrency tests are still pending. Do not enter real fundraising records until those steps are complete.
 
 ## Technology
 
