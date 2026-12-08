@@ -8,6 +8,7 @@ if (!databaseUrl) {
   throw new Error("DATABASE_URL is required");
 }
 
+let pool;
 if (isWorker) {
   // Hyperdrive owns the shared connection pool. Create one short-lived pg
   // client per request rather than retaining sockets across Worker isolates.
@@ -16,7 +17,7 @@ if (isWorker) {
     application_name: "fund-pos-api"
   });
 
-  export const pool = {
+  pool = {
     async query(...args) {
       const client = createClient();
       await client.connect();
@@ -32,16 +33,16 @@ if (isWorker) {
       let released = false;
       return {
         query: client.query.bind(client),
-        release() {
+        async release() {
           if (released) return;
           released = true;
-          return client.end();
+          await client.end();
         }
       };
     }
   };
 } else {
-  export const pool = new Pool({
+  pool = new Pool({
     connectionString: databaseUrl,
     ssl: { rejectUnauthorized: true },
     max: 5,
@@ -55,3 +56,5 @@ if (isWorker) {
     console.error("Unexpected idle PostgreSQL client error:", error.message);
   });
 }
+
+export { pool };
