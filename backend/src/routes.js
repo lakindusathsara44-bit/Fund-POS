@@ -2,7 +2,7 @@ import { Router } from "express";
 import { pool } from "./db.js";
 import { liveEvents } from "./events.js";
 import { issueToken, requireAuth, requireAdmin, verifyPassword, hashPassword } from "./auth.js";
-import { isValidUsername, isValidMoney, isValidQuantity, isValidDate } from "./validation.js";
+import { isValidUsername, isValidMoney, isValidQuantity, isValidDate, isValidUuid } from "./validation.js";
 
 export const router = Router();
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -128,11 +128,13 @@ router.get("/products", requireAuth, asyncRoute(async (_req, res) => {
 
 router.post("/sales", requireAuth, asyncRoute(async (req, res) => {
   const items = req.body?.items;
+  const requestKey = req.body?.requestKey;
+  if (!isValidUuid(requestKey)) return res.status(400).json({ error: "A valid checkout request key is required" });
   if (!Array.isArray(items) || items.length < 1 || items.length > 50) {
     return res.status(400).json({ error: "A sale must contain between 1 and 50 product lines" });
   }
   try {
-    const result = await pool.query("SELECT create_sale($1::jsonb,$2::uuid) AS sale", [JSON.stringify(items), req.user.id]);
+    const result = await pool.query("SELECT create_sale($1::jsonb,$2::uuid,$3::uuid) AS sale", [JSON.stringify(items), req.user.id, requestKey]);
     res.status(201).json({ sale: result.rows[0].sale });
   } catch (error) {
     if (error.code === "P0001") return res.status(409).json({ error: error.message });
