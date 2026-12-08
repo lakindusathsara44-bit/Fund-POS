@@ -109,7 +109,6 @@ BEGIN
  END IF;
  RETURN NEW;
 END $$;
-DROP TRIGGER IF EXISTS sales_account_limit_trigger ON users;
 CREATE TRIGGER sales_account_limit_trigger BEFORE INSERT ON users
 FOR EACH ROW EXECUTE FUNCTION enforce_sales_account_limit();
 
