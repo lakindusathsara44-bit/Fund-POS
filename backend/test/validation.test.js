@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isValidUsername, isValidMoney, isValidQuantity, isValidDate } from "../src/validation.js";
+import { isValidUsername, isValidMoney, isValidQuantity, isValidDate, isValidUuid } from "../src/validation.js";
 
 test("username validation accepts safe 3-40 character usernames", () => {
   assert.equal(isValidUsername("sales.user_01"), true);
@@ -29,4 +29,10 @@ test("date validation rejects impossible calendar dates", () => {
   assert.equal(isValidDate("2026-02-29"), false);
   assert.equal(isValidDate("2024-02-29"), true);
   assert.equal(isValidDate("2026-13-01"), false);
+});
+
+test("checkout request keys must be valid UUIDs", () => {
+  assert.equal(isValidUuid("550e8400-e29b-41d4-a716-446655440000"), true);
+  assert.equal(isValidUuid("not-a-uuid"), false);
+  assert.equal(isValidUuid(""), false);
 });
