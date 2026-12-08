@@ -4,42 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10141c">
-  <meta name="description" content="Fund-POS fundraising sales and inventory management.">
+  <meta name="description" content="Fund-POS fundraising sales, inventory and team progress management.">
   <title>Fund-POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/styles.css">
   <script type="module" src="assets/js/app.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Fund-POS home">
-      <span class="brand-mark" aria-hidden="true">F</span>
-      <span>Fund-POS</span>
-    </a>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme">Light mode</button>
-  </header>
-
-  <main class="page">
-    <section class="intro">
-      <p class="eyebrow">FUNDRAISING MANAGEMENT</p>
-      <h1>One team. One live picture.</h1>
-      <p class="lead">A shared point-of-sale workspace for tracking sales, stock and fundraising progress across the whole team.</p>
-    </section>
-
-    <section class="setup-card" aria-labelledby="setup-title">
-      <div class="status-line"><span class="status-dot" aria-hidden="true"></span><span>Foundation ready</span></div>
-      <h2 id="setup-title">Neon database foundation in progress</h2>
-      <p>The Neon PostgreSQL database and Node.js API foundation are being prepared. Sign-in, live sales, inventory and shared totals will be enabled after the API, frontend and security checks are complete.</p>
-      <div class="capacity" aria-label="Account capacity">
-        <div><strong>17</strong><span>Sales users</span></div>
-        <div class="capacity-divider" aria-hidden="true"></div>
-        <div><strong>1</strong><span>Head Admin</span></div>
-        <div class="capacity-divider" aria-hidden="true"></div>
-        <div><strong>18</strong><span>Total accounts</span></div>
-      </div>
-      <p class="notice">No demo sales or fabricated fundraising totals are shown here.</p>
-    </section>
-
-    <footer class="footer">Fund-POS <span aria-hidden="true">·</span> LKR <span aria-hidden="true">·</span> Built for a connected team</footer>
-  </main>
+  <div id="app" class="app-root">
+    <div class="boot-screen" role="status">Loading Fund-POS…</div>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
