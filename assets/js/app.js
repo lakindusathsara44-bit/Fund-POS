@@ -45,6 +45,13 @@ root.addEventListener("click",async ev=>{
  const add=ev.target.closest("[data-add-cart]");if(add){try{const d=await api("/products"),p=d.products.find(x=>x.id===add.dataset.addCart);if(!p)return;const x=cart.get(p.id)||{...p,quantity:0};if(x.quantity>=p.stock_on_hand){notify("Not enough stock available.",true);return;}x.quantity++;cart.set(p.id,x);await renderPage();}catch(e){notify(e.message,true);}return;}
  const inc=ev.target.closest("[data-cart-inc]");if(inc){const x=cart.get(inc.dataset.cartInc);if(x){x.quantity++;await renderPage();}return;}
  const dec=ev.target.closest("[data-cart-dec]");if(dec){const x=cart.get(dec.dataset.cartDec);if(x){x.quantity--;if(x.quantity<1)cart.delete(x.id);await renderPage();}return;}
+ const editProduct=ev.target.closest("[data-edit-product]");
+ if(editProduct){
+  const name=prompt("Product name:",editProduct.dataset.name);if(name===null)return;
+  const price=prompt("Selling price (LKR):",editProduct.dataset.price);if(price===null)return;
+  const sku=prompt("SKU (leave blank for none):",editProduct.dataset.sku);if(sku===null)return;
+  try{await api("/admin/products/"+editProduct.dataset.editProduct,{method:"PATCH",body:{name,sellingPrice:Number(price),sku:sku||null}});notify("Product updated.");await renderPage();}catch(e){notify(e.message,true);}return;
+ }
  const stock=ev.target.closest("[data-stock]");if(stock){const q=prompt("Whole quantity to adjust:");if(q===null)return;const direction=prompt("Type addition or removal:","addition");if(direction===null)return;const reason=prompt("Reason (minimum 5 characters):");if(reason===null)return;try{await api("/admin/products/"+stock.dataset.stock+"/stock-adjustments",{method:"POST",body:{direction,quantity:Number(q),reason}});notify("Stock updated.");await renderPage();}catch(e){notify(e.message,true);}return;}
  const toggle=ev.target.closest("[data-toggle-user]");if(toggle){try{await api("/admin/users/"+toggle.dataset.toggleUser+"/status",{method:"PATCH",body:{isActive:toggle.dataset.active!=="true"}});notify("Account status updated.");await renderPage();}catch(e){notify(e.message,true);}return;}
  const activate=ev.target.closest("[data-activate-campaign]");if(activate){try{await api("/admin/campaigns/"+activate.dataset.activateCampaign,{method:"PATCH",body:{status:"active"}});notify("Campaign activated.");await renderPage();}catch(e){notify(e.message,true);}return;}
