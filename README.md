@@ -9,7 +9,7 @@ The repository foundation is ready. The live application is not connected to a d
 ## Technology
 
 - Semantic HTML, CSS and Vanilla JavaScript (ES modules)
-- Supabase PostgreSQL, Auth and Realtime (next implementation stage)
+- Render PostgreSQL PostgreSQL, Auth and Realtime (next implementation stage)
 - GitHub Pages hosting
 - LKR currency; English default; dark theme default with a light theme option
 
@@ -23,4 +23,4 @@ Read [instructions.md](./instructions.md) for the full requirements, security ru
 
 ## Security note
 
-Never commit Supabase service-role keys, passwords, access tokens or private environment files. The browser must only use the Supabase publishable/anon key with Row Level Security enabled.
+Never commit Render PostgreSQL service-role keys, passwords, access tokens or private environment files. The browser must only use the Render PostgreSQL publishable/anon key with Row Level Security enabled.
