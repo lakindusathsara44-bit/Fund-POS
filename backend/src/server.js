@@ -45,10 +45,11 @@ app.get("/health", async (_req, res, next) => {
 });
 
 app.use("/api", router);
+app.use("/api", (_req, res) => res.status(404).json({ error: "API route not found" }));
 app.use((error, _req, res, _next) => {
   console.error("API error:", error.message);
-  res.status(error.message === "Origin not allowed" ? 403 : 500)
-    .json({ error: error.message === "Origin not allowed" ? "Origin not allowed" : "Something went wrong. Please try again." });
+  const status = error.message === "Origin not allowed" ? 403 : (Number.isInteger(error.status) ? error.status : (Number.isInteger(error.statusCode) ? error.statusCode : 500));
+  res.status(status).json({ error: status < 500 ? error.message : "Something went wrong. Please try again." });
 });
 
 const port = Number(process.env.PORT || 10000);
