@@ -152,7 +152,7 @@ router.get("/sales", requireAuth, asyncRoute(async (req, res) => {
 router.post("/admin/users", requireAuth, requireAdmin, asyncRoute(async (req, res) => {
   const { username, displayName, password, individualTarget = 0 } = req.body || {};
   if (!isValidUsername(username) || typeof displayName !== "string" ||
-      !displayName.trim() || typeof password !== "string" || password.length < 12 ||
+      !displayName.trim() || typeof password !== "string" || password.length < 12 || Buffer.byteLength(password, "utf8") > 72 ||
       !isValidMoney(individualTarget)) {
     return res.status(400).json({ error: "Provide a valid username, display name, password (minimum 12 characters) and non-negative target" });
   }
@@ -195,7 +195,7 @@ router.post("/admin/campaigns", requireAuth, requireAdmin, asyncRoute(async (req
   if (typeof name !== "string" || !name.trim() || name.trim().length > 120 ||
       !isValidMoney(teamTarget) ||
       !isValidMoney(openingCash) ||
-      typeof activate !== "boolean") {
+      typeof activate !== "boolean" || (startsAt !== null && !validDate(startsAt)) || (endsAt !== null && !validDate(endsAt)) || (startsAt && endsAt && endsAt < startsAt)) {
     return res.status(400).json({ error: "Enter a campaign name, valid non-negative targets and opening cash" });
   }
   const result = await pool.query(
