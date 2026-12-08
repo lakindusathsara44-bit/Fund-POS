@@ -25,12 +25,18 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "32kb" }));
 
-app.use("/api/auth/login", rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false
-}));
+let loginLimiter;
+app.use("/api/auth/login", (req, res, next) => {
+  // express-rate-limit starts its cleanup timer when constructed. Defer that
+  // construction until a real request is being handled by the Worker.
+  loginLimiter ||= rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false
+  });
+  return loginLimiter(req, res, next);
+});
 
 app.get("/health", async (_req, res, next) => {
   try {
