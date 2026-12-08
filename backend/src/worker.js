@@ -17,8 +17,8 @@ process.env.ALLOWED_ORIGINS = env.ALLOWED_ORIGINS || "";
 let nodeHandler;
 export default {
   async fetch(request, workerEnv, ctx) {
-    // Initialize the Node HTTP server on the first real request, not during
-    // module evaluation where Workers prohibit timers and I/O.
+    // Lazily initialize the Node HTTP bridge inside a request. Workers reject
+    // timers, network I/O and random generation during module evaluation.
     if (!nodeHandler) {
       app.listen(3000);
       nodeHandler = httpServerHandler({ port: 3000 });
