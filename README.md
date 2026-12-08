@@ -4,12 +4,12 @@ A shared fundraising point-of-sale system for **17 Sales Users and one separate 
 
 ## Current status
 
-The repository foundation is ready. The live application is not connected to a database yet, so authentication, sales, inventory and shared financial totals are intentionally not simulated.
+The repository and Neon database foundation are being prepared. The live POS is not yet deployed or ready for real fundraising records; authentication, checkout and reports still require completion and testing.
 
 ## Technology
 
 - Semantic HTML, CSS and Vanilla JavaScript (ES modules)
-- Render PostgreSQL PostgreSQL, Auth and Realtime (next implementation stage)
+- Neon PostgreSQL + Node.js/Express API (implementation in progress)
 - GitHub Pages hosting
 - LKR currency; English default; dark theme default with a light theme option
 
@@ -23,4 +23,4 @@ Read [instructions.md](./instructions.md) for the full requirements, security ru
 
 ## Security note
 
-Never commit Render PostgreSQL service-role keys, passwords, access tokens or private environment files. The browser must only use the Render PostgreSQL publishable/anon key with Row Level Security enabled.
+Never commit Neon connection strings, passwords, JWT secrets, access tokens or private environment files. The browser must never connect directly to PostgreSQL; all database access goes through the authenticated API.
