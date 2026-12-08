@@ -7,7 +7,8 @@ async function getNodeHandler(workerEnv) {
   if (!handlerPromise) {
     handlerPromise = (async () => {
       // Worker bindings are request-scoped: read Hyperdrive and secrets only
-      // after a real request enters this handler.
+      // after a real request enters this handler. The initialization promise also
+      // prevents two simultaneous first requests from starting duplicate servers.
       const databaseUrl = workerEnv.HYPERDRIVE?.connectionString;
       const jwtSecret = workerEnv.JWT_SECRET;
       if (!databaseUrl) throw new Error("The HYPERDRIVE binding is not configured");
