@@ -1,4 +1,4 @@
-const API_BASE_URL = "https://fund-pos-api.onrender.com";
+const API_BASE_URL = "https://fund-pos-api.lakindus78.workers.dev";
 const TOKEN_KEY = "fund-pos-session";
 
 export function getApiBase() { return API_BASE_URL; }
@@ -21,7 +21,7 @@ export async function api(path, options = {}) {
       cache: "no-store"
     });
   } catch {
-    throw new Error("Cannot connect to the Fund-POS server. No API URL needs to be entered. The server may not be deployed yet or may be temporarily unavailable. Please contact the Head Admin.");
+    throw new Error("Cannot connect to Fund-POS. Check your internet connection and try again. If the problem continues, contact the Head Admin.");
   }
   if (!response.ok) {
     let message = "Request failed (" + response.status + ")";
