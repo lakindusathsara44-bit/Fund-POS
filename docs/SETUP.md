@@ -1,20 +1,33 @@
 # Fund-POS setup
 
-## Frontend foundation
-The current frontend is a static HTML/CSS/JavaScript shell. The API and database are being implemented separately.
+## Selected architecture
+- Frontend: static HTML, CSS and Vanilla JavaScript.
+- API: Node.js + Express, hosted on Render or another approved Node.js host.
+- Database: Neon PostgreSQL in Singapore (`aws-ap-southeast-1`).
+- Authentication: application-managed username/password, bcrypt hashes and signed 8-hour JWTs.
+- Live updates: PostgreSQL LISTEN/NOTIFY forwarded by the API through authenticated Server-Sent Events (SSE), with polling/reconnect fallback.
 
-## Render backend
-1. Create a Render PostgreSQL instance on a persistent paid plan before storing real fundraising records. Render Free Postgres expires after 30 days and has no backups.
-2. Apply database/migrations/001_initial_schema.sql to the database.
-3. Create a Render Web Service from the approved feature branch. Set the root directory to backend, build command to npm install, start command to npm start, and health check to /health.
-4. Set DATABASE_URL, JWT_SECRET, ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_DISPLAY_NAME, ALLOWED_ORIGINS and NODE_ENV as private environment variables in Render.
-5. Run the one-time Head Admin bootstrap command: npm run bootstrap-admin.
-6. Head Admin provisions up to 17 individual Sales accounts. Public registration is disabled.
+## Database setup
+1. Open the Neon project named `fund-pos`.
+2. Use the `main` branch and `fund_pos` database.
+3. Apply `database/migrations/001_initial_schema.sql` once.
+4. Create/use the dedicated `fund_pos_app` application role with read/write access limited to the `fund_pos` database and `public` schema.
+5. Copy the pooled Neon connection string for `fund_pos_app` into the API host's private `DATABASE_URL` environment variable. Do not put it in GitHub or browser JavaScript.
+6. Configure `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private API environment variables.
+7. Install dependencies and run `npm run check`.
+8. Run the one-time Head Admin bootstrap command: `npm run bootstrap-admin`.
+9. Head Admin provisions up to 17 individual Sales accounts. Public registration is disabled.
 
-Never put DATABASE_URL, JWT_SECRET or Admin credentials in GitHub or browser JavaScript. Never use the Free 30-day database for actual fundraising data.
+## API hosting
+For a Render Web Service:
+- Branch: `feature/render-postgres-backend`
+- Root directory: `backend`
+- Build command: `npm install`
+- Start command: `npm start`
+- Health check: `/health`
 
-## Realtime and security
-The API authenticates users with bcrypt password hashes and signed JWTs. PostgreSQL is the source of truth for prices, stock and totals. Sales are written through a transaction-backed database function. Realtime events are hints only; clients must refresh authoritative dashboard data after reconnecting.
+## Security and realtime
+The API authenticates users with bcrypt password hashes and signed JWTs. PostgreSQL is reachable only from the backend. Use a least-privilege application role; never use the Neon project owner credentials in the API. Prices, stock and totals are authoritative in PostgreSQL. Realtime events are hints only; clients must refresh authoritative dashboard data after reconnecting.
 
 ## Production readiness
-Before real use, finish and test all admin/product/expense/report routes, frontend login and POS screens, database migration and backup procedures, concurrent checkout tests, and deployment from separate devices. A feature is not production-ready merely because the API starts.
+Before real use, finish and test all product/campaign/expense/cash/report routes, frontend login and POS screens, concurrent checkout tests, backup/restore procedures and deployment from separate devices. A database being provisioned does not mean the POS is production-ready.
