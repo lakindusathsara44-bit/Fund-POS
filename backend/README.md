@@ -8,7 +8,7 @@ Node.js/Express API shared by local development and Cloudflare Workers productio
 - **Database:** Existing Neon PostgreSQL database `fund_pos`.
 - **Database connectivity:** Cloudflare Hyperdrive (`HYPERDRIVE` binding) connected to the Neon direct endpoint; Hyperdrive owns connection pooling.
 - **Frontend:** GitHub Pages.
-- **Worker URL:** `https://fund-pos-api.lakindus78.workers.dev` (use only after deployment and health checks pass).
+- **Worker URL:** `https://fund-pos-api.lakindus78.workers.dev` (deployed; `/health` reports the database connected).
 
 The Worker entry point is `src/worker.js`; the shared Express application is `src/app.js`. Local Node development continues to use `src/server.js`.
 
