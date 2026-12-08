@@ -57,7 +57,7 @@ router.get("/events", requireAuth, (req, res) => {
   // used here. Send a lightweight refresh hint periodically; clients reconnect
   // automatically and refresh authoritative data through authenticated APIs.
   const heartbeat = setInterval(() => {
-    res.write("event: update\\ndata: {}\\n\\n");
+    res.write("event: update\ndata: {}\n\n");
   }, 15000);
   req.on("close", () => clearInterval(heartbeat));
 });
