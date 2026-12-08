@@ -14,7 +14,6 @@ process.env.CLOUDFLARE_WORKER = "1";
 process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
 process.env.JWT_SECRET = env.JWT_SECRET;
 process.env.ALLOWED_ORIGINS = env.ALLOWED_ORIGINS || "";
-process.env.NODE_ENV = "production";
 
 const { app } = await import("./app.js");
 app.listen(3000);
