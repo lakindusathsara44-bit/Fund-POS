@@ -4,12 +4,12 @@ A shared fundraising point-of-sale system for **17 Sales Users and one separate 
 
 ## Current status
 
-The repository and Neon database foundation are being prepared. The live POS is not yet deployed or ready for real fundraising records; authentication, checkout and reports still require completion and testing.
+The Neon database foundation, core API routes and initial responsive POS screens are implemented on the feature branch. The API is not deployed yet; do not enter real fundraising records until deployment, Head Admin bootstrap and full integration/security tests are complete.
 
 ## Technology
 
 - Semantic HTML, CSS and Vanilla JavaScript (ES modules)
-- Neon PostgreSQL + Node.js/Express API (implementation in progress)
+- Neon PostgreSQL + Node.js/Express API
 - GitHub Pages hosting
 - LKR currency; English default; dark theme default with a light theme option
 
