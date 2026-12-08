@@ -100,7 +100,7 @@ Keep modules focused. Create files when implementing their functionality, not as
 - Export reports and review activity logs.
 
 ### Sales User
-- Sign in to their own account.
+- Sign in to their own username/password account.
 - Record sales under their own authenticated identity.
 - View their own sales and progress.
 - View team progress and leaderboard.
@@ -112,7 +112,7 @@ The single Head Admin account is separate from the 17 sales-user accounts. Total
 ## 5. Core screens
 
 ### 5.1 Sign-in
-- Email/password sign-in, validation, clear errors and sign-out.
+- Username/password sign-in, validation, clear errors and sign-out.
 - No public self-registration; Admin provisions accounts.
 
 ### 5.2 Dashboard
