@@ -19,7 +19,7 @@ Open `index.html` in a modern browser, or serve the repository with any static H
 
 ## Implementation
 
-Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and step-by-step roadmap.
+See [API endpoints](./docs/API.md) and [Neon architecture](./docs/NEON-ARCHITECTURE.md). Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and step-by-step roadmap.
 
 ## Security note
 
