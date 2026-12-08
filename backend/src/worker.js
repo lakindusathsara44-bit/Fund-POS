@@ -17,8 +17,7 @@ process.env.ALLOWED_ORIGINS = env.ALLOWED_ORIGINS || "";
 let nodeHandler;
 export default {
   async fetch(request, workerEnv, ctx) {
-    // Lazily initialize the Node HTTP bridge inside a request. Workers reject
-    // timers, network I/O and random generation during module evaluation.
+    // Lazily initialize the Node HTTP bridge inside a request. Workers reject timers, network I/O and random generation during module evaluation.
     if (!nodeHandler) {
       app.listen(3000);
       nodeHandler = httpServerHandler({ port: 3000 });
