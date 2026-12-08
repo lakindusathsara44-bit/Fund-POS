@@ -25,7 +25,7 @@ Exactly one Head Admin and up to 17 Sales accounts (18 total). The Head Admin is
 - Every authenticated request reloads the user and active status from PostgreSQL.
 - Role checks run on the server. Sales users cannot manage accounts or read another user's sales history.
 - Seller identity comes from the verified session, never the submitted request.
-- `create_sale` locks product rows in stable order, validates stock and authoritative prices, and writes sale, items, stock ledger and audit entries atomically.
+- `create_sale` locks product rows in stable order, validates stock and authoritative prices, and writes sale, items, stock ledger and audit entries atomically. A unique checkout request UUID makes client retries idempotent.
 - `void_sale` is Head Admin-only, requires a reason, and restores stock once.
 - PostgreSQL NOTIFY is emitted within the transaction and delivered only after commit.
 - SSE is authenticated; event payloads are refresh hints, not financial truth.
@@ -45,4 +45,4 @@ Render may host the Node.js API:
 Set `DATABASE_URL`, `DATABASE_DIRECT_URL`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `ADMIN_DISPLAY_NAME`, `ALLOWED_ORIGINS` and `NODE_ENV=production` as private environment variables. Run the schema migration once, then run `npm run bootstrap-admin` once. Never commit secrets.
 
 ## Current readiness
-The Neon project, dedicated application role and all three schema migrations have been provisioned and verified. The API and initial responsive UI are implemented on the feature branch. The implemented campaign/product/expense/cash/report routes and responsive UI are covered by JavaScript syntax checks; four input-validation unit tests pass. Database-backed integration/concurrency tests, production deployment, Head Admin bootstrap and two-device verification remain required before real fundraising records are entered.
+The Neon project, dedicated application role and all five schema migrations have been provisioned and verified. The API and initial responsive UI are implemented on the feature branch. The implemented campaign/product/expense/cash/report routes and responsive UI are covered by JavaScript syntax checks; five input-validation unit tests pass. Database-backed integration/concurrency tests, production deployment, Head Admin bootstrap and two-device verification remain required before real fundraising records are entered.
