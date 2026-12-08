@@ -53,10 +53,10 @@ Later features: PDF reports, barcode scanning, advanced analytics, offline sale 
 ## 3. Technology and repository rules
 
 - Frontend: semantic HTML, CSS and Vanilla JavaScript (ES modules).
-- Backend/database: Supabase PostgreSQL.
-- Authentication: Supabase Auth.
-- Live updates: Supabase Realtime.
-- Hosting: GitHub Pages.
+- Backend/database: Neon PostgreSQL, accessed only through the Node.js API.
+- Authentication: Node.js API with bcrypt password hashes and signed JWT sessions.
+- Live updates: PostgreSQL LISTEN/NOTIFY delivered by the API through authenticated Server-Sent Events (SSE), with polling fallback.
+- Hosting: Render Web Service may host the Node.js API; Neon hosts PostgreSQL.
 - Version control: GitHub.
 - Keep the first version static and easy to deploy. Do not introduce React, a build system, Railway, Netlify or another backend unless the owner approves the change.
 
@@ -69,7 +69,7 @@ Suggested structure:
     │   ├── js/
     │   │   ├── app.js
     │   │   ├── config.js
-    │   │   ├── supabase-client.js
+    │   │   ├── api-client.js
     │   │   ├── auth.js
     │   │   ├── dashboard.js
     │   │   ├── sales.js
@@ -78,7 +78,7 @@ Suggested structure:
     │   │   ├── reports.js
     │   │   └── settings.js
     │   └── icons/
-    ├── supabase/
+    ├── database/
     │   ├── migrations/001_initial_schema.sql
     │   └── seed/development_seed.sql
     ├── docs/SETUP.md
@@ -100,19 +100,19 @@ Keep modules focused. Create files when implementing their functionality, not as
 - Export reports and review activity logs.
 
 ### Sales User
-- Sign in to their own account.
+- Sign in to their own username/password account.
 - Record sales under their own authenticated identity.
 - View their own sales and progress.
 - View team progress and leaderboard.
 - View products and remaining stock.
 - Cannot change prices, opening stock, another user's sales, expenses, campaign targets or roles.
 
-The single Head Admin account is separate from the 17 sales-user accounts. Total provisioned accounts: 18. Do not use a shared login. Never store plaintext passwords. Use Supabase Auth and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
+The single Head Admin account is separate from the 17 sales-user accounts. Total provisioned accounts: 18. Do not use a shared login. Never store plaintext passwords. Use the Fund-POS API authentication and Admin-provisioned accounts. A disabled user must lose access without losing historical sales.
 
 ## 5. Core screens
 
 ### 5.1 Sign-in
-- Email/password sign-in, validation, clear errors and sign-out.
+- Username/password sign-in, validation, clear errors and sign-out.
 - No public self-registration; Admin provisions accounts.
 
 ### 5.2 Dashboard
@@ -189,15 +189,16 @@ Never expose passwords, tokens or secret keys in logs or exports.
 
 ## 6. Database design
 
-Create SQL migrations under supabase/migrations. Use UUID primary keys, foreign keys, timestamps and appropriate numeric types.
+Create SQL migrations under database/migrations. Use UUID primary keys, foreign keys, timestamps and appropriate numeric types.
 
-### profiles
-- id UUID primary key referencing auth.users.id.
-- display_name text not null.
-- role constrained to admin or sales.
+### users
+- id UUID primary key.
+- username unique and required.
+- display_name and password_hash required.
+- role constrained to head_admin or sales.
 - is_active boolean default true.
 - individual_target numeric(12,2) default 0.
-- created_at and updated_at.
+- created_by references users(id); created_at and updated_at.
 
 ### campaigns
 - id UUID primary key.
@@ -224,14 +225,14 @@ Only one active campaign is required for MVP.
 - quantity integer, non-zero, with a documented sign convention.
 - reason text nullable.
 - reference_id UUID nullable (sale or adjustment).
-- created_by UUID references profiles.
+- created_by UUID references users(id).
 - created_at.
 Use a ledger and trusted functions. Never update stock from browser-only state.
 
 ### sales
 - id UUID primary key.
 - sale_number unique human-readable reference.
-- seller_id UUID references profiles.
+- seller_id UUID references users(id).
 - campaign_id UUID references campaigns.
 - total_amount numeric(12,2) not null.
 - status: completed / voided.
@@ -254,7 +255,7 @@ Store product name and unit price snapshots so later product edits do not rewrit
 - description text not null.
 - amount numeric(12,2) not null, check > 0.
 - expense_date date not null.
-- created_by UUID references profiles.
+- created_by UUID references users(id).
 - created_at.
 Preserve an audit trail for edits or reversals.
 
@@ -263,12 +264,12 @@ Preserve an audit trail for edits or reversals.
 - campaign_id UUID references campaigns.
 - expected_amount, counted_amount and difference numeric(12,2) not null.
 - note text nullable.
-- counted_by UUID references profiles.
+- counted_by UUID references users(id).
 - created_at.
 
 ### activity_logs
 - id UUID primary key.
-- actor_id UUID references profiles.
+- actor_id UUID references users(id).
 - action and entity_type text not null.
 - entity_id UUID nullable.
 - details JSONB not null default empty object.
@@ -287,18 +288,18 @@ Important logs are written by trusted database functions. Users cannot edit or d
 
 ## 7. Security and simultaneous sales — launch blockers
 
-This is a multi-user financial application. RLS and stock correctness are mandatory.
+This is a multi-user financial application. server-side authorization and database permissions and stock correctness are mandatory.
 
-1. Enable Row Level Security (RLS) on every exposed table.
-2. Deny access by default; add only required policies.
+1. Keep PostgreSQL reachable only from the backend; do not expose a browser-facing database API.
+2. Use a least-privilege Neon application role scoped to the Fund-POS database; do not use the project owner role for routine API queries.
 3. Sales users may read team dashboard data but can create sales only as themselves through a trusted database function.
 4. Only Admin can manage accounts, products, prices, targets, expenses, cash counts, stock adjustments and voids.
 5. Prevent users from directly changing role, seller ID, sale status, totals or stock movements.
-6. Never put the Supabase service_role key in browser code, GitHub or client-side configuration.
-7. Browser configuration may contain the Supabase project URL and publishable/anon key only. RLS must protect all data.
+6. Never put the database credentials in browser code, GitHub or client-side configuration.
+7. The browser must never receive DATABASE_URL, a database password, or a direct PostgreSQL connection. All data access goes through the authenticated API.
 8. Hidden buttons are not security; enforce permissions in PostgreSQL.
 9. Implement a trusted database function such as create_sale(cart_items jsonb) that:
-   - Gets the actor from the authenticated session.
+   - Receives the actor UUID from the authenticated API session; the API never accepts a seller UUID from the browser.
    - Verifies the profile is active and has the sales role.
    - Validates active campaign and products.
    - Locks relevant stock rows, or uses an equivalent safe atomic stock-ledger strategy.
@@ -311,7 +312,7 @@ This is a multi-user financial application. RLS and stock correctness are mandat
    - Commits all steps together or rolls all of them back.
 10. If two users attempt to buy the final unit simultaneously, exactly one succeeds. The other receives a clear out-of-stock error.
 11. Implement an Admin-only void function that atomically marks a sale voided, restores stock once, records the reason and writes an audit log. Prevent double voids.
-12. Test RLS and database functions with separate Admin and Sales accounts.
+12. Test server-side authorization and database permissions and database functions with separate Admin and Sales accounts.
 
 ## 8. UI / UX requirements
 
@@ -340,17 +341,17 @@ Complete in order. Verify each step before moving forward.
 - Add .gitignore for local secrets, environment files and editor artifacts.
 - Done when the project opens locally and structure is clear.
 
-### Step 2 — Supabase project and schema
-- Create a Supabase project.
+### Step 2 — Neon PostgreSQL project and schema
+- Use the dedicated Neon project `fund-pos` in Singapore and its `fund_pos` database.
 - Add initial SQL migration for tables, constraints, indexes and helper functions.
-- Enable RLS on every exposed table.
+- Keep PostgreSQL private to the API; use a dedicated least-privilege application role and never expose database credentials to the browser.
 - Add development-only seed data, clearly marked as fake.
-- Done when migrations apply cleanly and schema can be inspected.
+- Done when migrations apply cleanly and the schema can be inspected through the Neon database connection.
 
 ### Step 3 — Authentication and roles
-- Configure Supabase Auth.
-- Create Admin securely.
-- Add Admin-only provisioning for the 17 sales accounts.
+- Configure the Fund-POS API authentication.
+- Bootstrap exactly one Head Admin securely using private Render environment variables.
+- Add Head Admin-only provisioning for exactly 17 Sales accounts; enforce the limit in PostgreSQL.
 - Implement profile loading, session persistence, sign-in and sign-out.
 - Test disabled accounts and role restrictions.
 - Done when Admin and Sales users see only permitted data and actions.
@@ -421,8 +422,8 @@ Test:
 Use fake accounts and products during development, never real fundraising data.
 
 ### Step 12 — Deploy and hand over
-- Configure GitHub Pages for the intended branch and folder.
-- Configure Supabase URL and publishable key safely; ensure RLS protects all data.
+- Deploy the Node.js API on the approved Render Web Service; keep Neon DATABASE_URL in private server-side environment variables.
+- Configure the API URL and secure Neon DATABASE_URL and JWT_SECRET as private server-side environment variables; never expose them to the browser.
 - Confirm no secret keys are committed.
 - Add production setup steps in docs/SETUP.md.
 - Create the first Admin and 17 sales accounts securely.
@@ -442,8 +443,8 @@ Use fake accounts and products during development, never real fundraising data.
 - [ ] Expenses and net fund are distinct from gross sales.
 - [ ] Cash verification shows expected, counted and difference.
 - [ ] Financial corrections are audited.
-- [ ] RLS is enabled and tested.
-- [ ] No service-role key or other secret is exposed.
+- [ ] API role checks and least-privilege database grants are enabled and tested.
+- [ ] No database password, connection string, JWT secret or other secret is exposed.
 - [ ] Mobile and desktop layouts are usable.
 - [ ] Dark and light themes are readable.
 - [ ] CSV report matches database totals.
@@ -456,12 +457,12 @@ Use fake accounts and products during development, never real fundraising data.
 - Do not assume the repository contains a working app; verify its contents first.
 - Implement one step at a time and report exactly which files changed.
 - Do not claim a feature is complete unless implemented and tested.
-- Do not invent Supabase credentials or commit secrets.
-- Never weaken RLS to make a feature appear to work.
+- Do not invent Render credentials or commit secrets.
+- Never weaken server-side authorization and database permissions to make a feature appear to work.
 - Never use browser-only calculations as the source of truth for money or stock.
 - Never silently delete financial history.
 - Avoid unnecessary frameworks, services, banners and dependencies.
-- Keep the app deployable on GitHub Pages.
+- Keep the app deployable as a static frontend plus a Node.js API; Render may host the API and Neon hosts PostgreSQL.
 - If a requirement conflicts with this document, explain the conflict before changing architecture.
 - After each step, run available checks and record the result in handover notes.
 

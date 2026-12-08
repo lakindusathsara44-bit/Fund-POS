@@ -4,12 +4,12 @@ A shared fundraising point-of-sale system for **17 Sales Users and one separate 
 
 ## Current status
 
-The repository foundation is ready. The live application is not connected to a database yet, so authentication, sales, inventory and shared financial totals are intentionally not simulated.
+The Neon database foundation, core API routes and initial responsive POS screens are implemented on the feature branch. The API is not deployed yet; do not enter real fundraising records until deployment, Head Admin bootstrap and full integration/security tests are complete.
 
 ## Technology
 
 - Semantic HTML, CSS and Vanilla JavaScript (ES modules)
-- Supabase PostgreSQL, Auth and Realtime (next implementation stage)
+- Neon PostgreSQL + Node.js/Express API
 - GitHub Pages hosting
 - LKR currency; English default; dark theme default with a light theme option
 
@@ -19,8 +19,8 @@ Open `index.html` in a modern browser, or serve the repository with any static H
 
 ## Implementation
 
-Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and step-by-step roadmap.
+See [API endpoints](./docs/API.md) and [Neon architecture](./docs/NEON-ARCHITECTURE.md). Read [instructions.md](./instructions.md) for the full requirements, security rules, database design, testing plan and step-by-step roadmap.
 
 ## Security note
 
-Never commit Supabase service-role keys, passwords, access tokens or private environment files. The browser must only use the Supabase publishable/anon key with Row Level Security enabled.
+Never commit Neon connection strings, passwords, JWT secrets, access tokens or private environment files. The browser must never connect directly to PostgreSQL; all database access goes through the authenticated API.
