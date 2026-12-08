@@ -74,14 +74,15 @@ router.get("/dashboard", requireAuth, asyncRoute(async (_req, res) => {
   const campaign = await pool.query("SELECT id,name,team_target,opening_cash FROM campaigns WHERE status='active' LIMIT 1");
   const active = campaign.rows[0];
   if (!active) {
-    const [users, inventory] = await Promise.all([
+    const [users, inventory, team] = await Promise.all([
       pool.query("SELECT COUNT(*)::int AS active_users FROM users WHERE role='sales' AND is_active=true"),
-      pool.query("SELECT COALESCE(SUM(stock_on_hand),0)::int AS items_remaining FROM products WHERE is_active=true")
+      pool.query("SELECT COALESCE(SUM(stock_on_hand),0)::int AS items_remaining FROM products WHERE is_active=true"),
+      pool.query("SELECT id,display_name,0::numeric(12,2) AS sales_amount,0::int AS items_sold,individual_target FROM users WHERE role='sales' AND is_active=true ORDER BY display_name")
     ]);
     return res.json({
       campaign: null,
       totals: { gross_sales: 0, expenses: 0, net_fund: 0, team_target: 0, progress_percent: 0, completed_sales: 0, items_sold: 0, items_remaining: inventory.rows[0].items_remaining, active_users: users.rows[0].active_users },
-      team: []
+      team: team.rows
     });
   }
   const [totals, inventory, team, sold, users] = await Promise.all([
