@@ -19,6 +19,7 @@ async function getNodeHandler(workerEnv) {
       process.env.CLOUDFLARE_WORKER = "1";
       process.env.DATABASE_URL = databaseUrl;
       process.env.JWT_SECRET = jwtSecret;
+      process.env.ADMIN_BOOTSTRAP_TOKEN = workerEnv.ADMIN_BOOTSTRAP_TOKEN || "";
       process.env.ALLOWED_ORIGINS = workerEnv.ALLOWED_ORIGINS || "";
 
       app.listen(3000);

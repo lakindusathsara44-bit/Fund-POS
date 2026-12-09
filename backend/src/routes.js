@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { timingSafeEqual } from "node:crypto";
 import { pool } from "./db.js";
 import { issueToken, requireAuth, requireAdmin, verifyPassword, hashPassword } from "./auth.js";
 import { isValidUsername, isValidMoney, isValidQuantity, isValidDate, isValidUuid } from "./validation.js";
@@ -23,6 +24,41 @@ async function inTransaction(work) {
     await client.release();
   }
 }
+
+router.get("/setup/status", asyncRoute(async (_req, res) => {
+  const result = await pool.query("SELECT EXISTS(SELECT 1 FROM users WHERE role='head_admin') AS initialized");
+  res.set("Cache-Control", "no-store");
+  res.json({ needsSetup: !result.rows[0].initialized });
+}));
+
+router.post("/setup/initial-admin", asyncRoute(async (req, res) => {
+  const expected = process.env.ADMIN_BOOTSTRAP_TOKEN || "";
+  const supplied = String(req.body?.setupKey || "");
+  const suppliedBytes = Buffer.from(supplied, "utf8");
+  const expectedBytes = Buffer.from(expected, "utf8");
+  if (!expected || suppliedBytes.length !== expectedBytes.length || !timingSafeEqual(suppliedBytes, expectedBytes)) {
+    return res.status(403).json({ error: "Invalid setup key" });
+  }
+  const { username, displayName, password } = req.body || {};
+  if (!isValidUsername(username) || typeof displayName !== "string" || !displayName.trim() ||
+      displayName.trim().length > 100 || typeof password !== "string" ||
+      password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+    return res.status(400).json({ error: "Enter a valid username, display name and password (12-72 UTF-8 bytes)" });
+  }
+  try {
+    const passwordHash = await hashPassword(password);
+    const result = await pool.query(
+      "SELECT public.bootstrap_first_head_admin($1,$2,$3,$4) AS username",
+      [supplied, username.toLowerCase(), displayName.trim(), passwordHash]
+    );
+    res.status(201).set("Cache-Control", "no-store").json({ created: true, username: result.rows[0].username });
+  } catch (error) {
+    if (error.code === "P0001" || error.code === "23505") {
+      return res.status(409).json({ error: error.message || "Initial setup is no longer available" });
+    }
+    throw error;
+  }
+}));
 
 router.post("/auth/login", asyncRoute(async (req, res) => {
   const username = String(req.body?.username || "").trim().toLowerCase();
